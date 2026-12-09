@@ -214,7 +214,6 @@ input[aria-invalid=true]{border-color:var(--danger)}
   .side-body{overflow:visible;padding:12px}
   .side-tabs{margin:8px 8px 0}
   .side-tabs button{font-size:10px;padding:5px 0}
-  .ed-wrap{flex:none;height:min(92vw,440px)}
   .ed-tools{gap:4px}
   .ed-tools button,.ed-tools .seg span{padding:5px 8px;font-size:12.5px}
   .alpha{max-height:52vh}
@@ -306,3 +305,26 @@ h3.sub{font-size:12px;color:var(--muted);font-weight:650;margin:16px 0 8px}
   .work.no-pv{grid-template-columns:minmax(0,1fr);grid-template-areas:"side" "ws"}
   .work.no-left.no-pv{grid-template-areas:"ws";grid-template-rows:auto}
 }
+/* zoom of the drawing grid */
+.ed-stage{position:relative;flex:1;min-height:0;display:flex}
+.ed-wrap{position:relative;flex:1;min-width:0;overflow:hidden;scrollbar-width:thin;direction:ltr}
+.ed-wrap.zoomed{overflow:auto;display:flex;align-items:flex-start;justify-content:flex-start}
+.ed-wrap.zoomed #editor{flex:none;margin:auto;max-height:none}
+.ed-wrap.panning,.ed-wrap.panning #editor{cursor:grabbing}
+.ed-zoom{position:absolute;bottom:8px;inset-inline-start:8px;display:flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);z-index:2;direction:ltr}
+.ed-zoom button{min-width:30px;min-height:28px;padding:2px 8px;font-size:16px;line-height:1;border-radius:8px}
+.ed-zoom .z-val{font-size:12px;font-variant-numeric:tabular-nums;min-width:52px;color:var(--muted)}
+@media (max-width:760px){
+  .ed-stage{flex:none}
+  .workspace>.center{flex:none}
+  .ed-stage .ed-wrap{height:min(92vw,440px)}
+}
+/* keyboard shortcuts: badges in tooltips and the list */
+.kbd-row{display:inline-flex;gap:3px;margin-inline-start:7px;vertical-align:1px;white-space:nowrap}
+kbd{font:600 10.5px/1 ui-monospace,Menlo,Consolas,monospace;padding:3px 5px;border-radius:5px;border:1px solid currentColor;border-bottom-width:2px;opacity:.85}
+.tip kbd{border-color:color-mix(in srgb,var(--bg) 55%,transparent)}
+.keys-list{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;align-items:center;margin:4px 0 10px}
+.keys-list dt{justify-self:start}
+.keys-list dt .kbd-row{margin:0}
+.keys-list dd{margin:0;font-size:13px}
+.keys-list kbd{font-size:11.5px;padding:4px 7px;color:var(--ink)}

@@ -39,6 +39,7 @@
   <div class="top-actions">
     <button type="button" class="lang-btn" id="lang" lang="ar" title="Interface language">العربية</button>
     <span class="top-sep" aria-hidden="true"></span>
+    <button type="button" class="icon-btn" id="keys-btn" aria-label="Keyboard shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/></svg></button>
     <button type="button" class="icon-btn panel-tg" id="tg-left" aria-label="Settings panel" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path class="fillbar" d="M3.8 5h4.4v14H3.8z"/></svg></button>
     <button type="button" class="icon-btn panel-tg" id="tg-pv" aria-label="Preview panel" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/><path class="fillbar" d="M15.8 5h4.4v14h-4.4z"/></svg></button>
     <span class="top-sep" aria-hidden="true"></span>
@@ -236,8 +237,15 @@
       <button type="button" id="t-down" aria-label="Shift down">↓</button>
       <button type="button" id="t-clear">Clear</button>
     </div>
-    <div class="ed-wrap">
+    <div class="ed-stage">
+    <div class="ed-wrap" id="ed-wrap">
       <svg id="editor" tabindex="0" role="application" aria-roledescription="pixel grid" aria-label="Glyph grid. Arrow keys move the cursor (with the Move tool: the picked pixels), Space toggles, Delete erases."></svg>
+    </div>
+    <div class="ed-zoom" role="group" aria-label="Zoom">
+      <button type="button" id="z-out" aria-label="Zoom out">−</button>
+      <button type="button" id="z-fit" class="z-val" aria-label="Fit the grid to the area">100%</button>
+      <button type="button" id="z-in" aria-label="Zoom in">+</button>
+    </div>
     </div>
     <p class="ed-status" id="ed-status" aria-live="polite"></p>
   </section>

@@ -427,6 +427,7 @@ function renderVectorEditor() {
   const o = glyphOutline(P, sel), M = o.metrics, box = lineBox(P), yb = 0.5 - P.grid.baseline;
   const W = Math.max(M.adv, box.height * 0.5), pad = 1, x0 = M.L - (W - M.adv) / 2 - pad;
   svg.setAttribute('viewBox', [x0, -box.top - pad, W + 2 * pad, box.height + 2 * pad].map(v => +v.toFixed(3)).join(' '));
+  if (edZoom !== 1) applyZoom(); // the grid's box changes with its size
   const kids = [sv('rect', { class: 'cellbg', x: M.L, y: -box.top, width: Math.max(M.adv, 0.01), height: box.height })];
   const d = segsToD(o.contours, 0, 0, 1, 4);
   if (d) kids.push(sv('path', { class: 'ink', d, 'fill-rule': 'nonzero' }));
@@ -447,6 +448,7 @@ function renderEditor() {
   const svg = $('editor'), { cols, rows, baseline } = P.grid;
   const pad = 1.25;
   svg.setAttribute('viewBox', [-0.5 - pad, -0.5 - pad, cols + pad + 0.45, rows + pad + 0.45].map(v => +v.toFixed(3)).join(' '));
+  if (edZoom !== 1) applyZoom(); // the grid's box changes with its size
   const b = bitsSel(), def = selDef() || {}, join = def.join || {};
   const kids = [];
   kids.push(sv('rect', { class: 'cellbg', x: -0.5, y: -0.5, width: cols, height: rows }));
@@ -630,6 +632,13 @@ function bindEditor() {
   svg.addEventListener('focus', scheduleEditor);
   svg.addEventListener('blur', scheduleEditor);
   svg.addEventListener('keydown', e => {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); stepZoom(1); return; }
+      if (e.key === '-' || e.key === '_') { e.preventDefault(); stepZoom(-1); return; }
+      if (e.key === '0') { e.preventDefault(); setZoom(1); return; }
+    }
+    // Shift+arrows and Shift+Delete belong to the letter-wide shortcuts (see SHORTCUTS)
+    if (e.shiftKey && /^(Arrow|Delete$|Backspace$)/.test(e.key) && !(tool === 'move' && pickedCells().length)) return;
     const { cols, rows } = P.grid;
     if (tool === 'move' && !P.vector) {
       const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -1345,6 +1354,70 @@ function syncEffects() {
 }
 
 /* ---------- settings tabs ---------- */
+/* ---- zoom of the drawing grid: 100% fits the area; above it the area scrolls ---- */
+const ZOOM_KEY = 'qatra.zoom', ZOOM_STEPS = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5];
+let edZoom = 1;
+function applyZoom() {
+  const wrap = $('ed-wrap'), svg = $('editor');
+  if (edZoom === 1) { svg.style.width = ''; svg.style.height = ''; wrap.classList.remove('zoomed'); }
+  else {
+    wrap.classList.add('zoomed');
+    // the grid's own box at 100% (the viewBox fitted into the area), times the zoom
+    const vb = (svg.getAttribute('viewBox') || '0 0 1 1').split(' ').map(Number);
+    const fit = Math.min(wrap.clientWidth / vb[2], wrap.clientHeight / vb[3]);
+    svg.style.width = Math.round(vb[2] * fit * edZoom) + 'px';
+    svg.style.height = Math.round(vb[3] * fit * edZoom) + 'px';
+  }
+  $('z-fit').textContent = Math.round(edZoom * 100) + '%';
+  $('z-out').disabled = edZoom <= ZOOM_STEPS[0];
+  $('z-in').disabled = edZoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1];
+}
+/* keeps the point under (ax, ay) of the area, or its centre, in place */
+function setZoom(z, ax, ay) {
+  const wrap = $('ed-wrap');
+  z = clamp(z, ZOOM_STEPS[0], ZOOM_STEPS[ZOOM_STEPS.length - 1]);
+  if (z === edZoom) return;
+  if (ax == null) { ax = wrap.clientWidth / 2; ay = wrap.clientHeight / 2; }
+  const fx = (wrap.scrollLeft + ax) / Math.max(1, wrap.scrollWidth), fy = (wrap.scrollTop + ay) / Math.max(1, wrap.scrollHeight);
+  edZoom = z; applyZoom();
+  wrap.scrollLeft = fx * wrap.scrollWidth - ax; wrap.scrollTop = fy * wrap.scrollHeight - ay;
+  storageSet(ZOOM_KEY, String(z));
+}
+function stepZoom(dir, ax, ay) {
+  const i = ZOOM_STEPS.findIndex(s => s >= edZoom - 1e-6);
+  setZoom(ZOOM_STEPS[clamp((ZOOM_STEPS[i] > edZoom + 1e-6 && dir > 0 ? i - 1 : i) + dir, 0, ZOOM_STEPS.length - 1)], ax, ay);
+}
+function bindZoom() {
+  const wrap = $('ed-wrap');
+  const z = Number(storageGet(ZOOM_KEY));
+  edZoom = ZOOM_STEPS.includes(z) ? z : 1;
+  $('z-in').addEventListener('click', () => stepZoom(1));
+  $('z-out').addEventListener('click', () => stepZoom(-1));
+  $('z-fit').addEventListener('click', () => setZoom(1));
+  wrap.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const r = wrap.getBoundingClientRect();
+    stepZoom(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  // middle-button drag moves around a zoomed grid
+  let pan = null;
+  wrap.addEventListener('pointerdown', e => {
+    if (e.button !== 1 || edZoom === 1) return;
+    e.preventDefault(); e.stopPropagation();
+    pan = { id: e.pointerId, x: e.clientX, y: e.clientY, l: wrap.scrollLeft, t: wrap.scrollTop };
+    wrap.setPointerCapture(e.pointerId); wrap.classList.add('panning');
+  }, true);
+  wrap.addEventListener('mousedown', e => { if (e.button === 1 && edZoom !== 1) e.preventDefault(); }); // no autoscroll
+  wrap.addEventListener('pointermove', e => { if (pan && e.pointerId === pan.id) { wrap.scrollLeft = pan.l - (e.clientX - pan.x); wrap.scrollTop = pan.t - (e.clientY - pan.y); } });
+  const end = e => { if (pan && e.pointerId === pan.id) { pan = null; wrap.classList.remove('panning'); } };
+  wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+  if (typeof ResizeObserver === 'function') {
+    let last = '';
+    new ResizeObserver(() => { const k = wrap.clientWidth + 'x' + wrap.clientHeight; if (k !== last) { last = k; if (edZoom !== 1) applyZoom(); } }).observe(wrap);
+  }
+  applyZoom();
+}
 const TAB_KEY = 'qatra.tab', PANEL_KEY = 'qatra.panels';
 const panels = { left: true, pv: true };
 function setPanels(left, pv, quiet) {
@@ -1383,6 +1456,7 @@ function bindTabs() {
   try { pn = Object.assign(pn, JSON.parse(storageGet(PANEL_KEY) || '{}')); } catch (e) { /* default */ }
   setPanels(pn.left !== false, pn.pv !== false, true);
   $('tg-left').addEventListener('click', () => setPanels(!panels.left, panels.pv));
+  bindZoom();
   $('tg-pv').addEventListener('click', () => setPanels(panels.left, !panels.pv));
   // phones: the preview stays pinned only while the settings are on screen
   if (typeof IntersectionObserver === 'function')

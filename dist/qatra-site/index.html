@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7Vdcc7WeOgSVuyWXuqBC0KGbR6jXhrAZEDq5kk0CSMI='; style-src 'sha256-WjAHy+BIKGgAJpPWjry4cUfDmkodsfSnUjLigr9Xa7E='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mZD7QXzMgRCYas0QeSzPI5x3e2M0+QXM2AaFw4D7SX8='; style-src 'sha256-T6QZiW1fR4zX584Z7fdW8nAo4NuxFTxbk2YnfYGqqm4='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Qatra — liquid pixel type designer</title>
 <meta name="description" content="Draw a pixel alphabet with Latin and Arabic letters (or convert any font), render it as liquid pixels, lines, dots, rings and more, and export SVG, OTF, WOFF and variable fonts. Runs entirely in your browser.">
@@ -244,7 +244,6 @@ input[aria-invalid=true]{border-color:var(--danger)}
   .side-body{overflow:visible;padding:12px}
   .side-tabs{margin:8px 8px 0}
   .side-tabs button{font-size:10px;padding:5px 0}
-  .ed-wrap{flex:none;height:min(92vw,440px)}
   .ed-tools{gap:4px}
   .ed-tools button,.ed-tools .seg span{padding:5px 8px;font-size:12.5px}
   .alpha{max-height:52vh}
@@ -336,6 +335,29 @@ h3.sub{font-size:12px;color:var(--muted);font-weight:650;margin:16px 0 8px}
   .work.no-pv{grid-template-columns:minmax(0,1fr);grid-template-areas:"side" "ws"}
   .work.no-left.no-pv{grid-template-areas:"ws";grid-template-rows:auto}
 }
+/* zoom of the drawing grid */
+.ed-stage{position:relative;flex:1;min-height:0;display:flex}
+.ed-wrap{position:relative;flex:1;min-width:0;overflow:hidden;scrollbar-width:thin;direction:ltr}
+.ed-wrap.zoomed{overflow:auto;display:flex;align-items:flex-start;justify-content:flex-start}
+.ed-wrap.zoomed #editor{flex:none;margin:auto;max-height:none}
+.ed-wrap.panning,.ed-wrap.panning #editor{cursor:grabbing}
+.ed-zoom{position:absolute;bottom:8px;inset-inline-start:8px;display:flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);z-index:2;direction:ltr}
+.ed-zoom button{min-width:30px;min-height:28px;padding:2px 8px;font-size:16px;line-height:1;border-radius:8px}
+.ed-zoom .z-val{font-size:12px;font-variant-numeric:tabular-nums;min-width:52px;color:var(--muted)}
+@media (max-width:760px){
+  .ed-stage{flex:none}
+  .workspace>.center{flex:none}
+  .ed-stage .ed-wrap{height:min(92vw,440px)}
+}
+/* keyboard shortcuts: badges in tooltips and the list */
+.kbd-row{display:inline-flex;gap:3px;margin-inline-start:7px;vertical-align:1px;white-space:nowrap}
+kbd{font:600 10.5px/1 ui-monospace,Menlo,Consolas,monospace;padding:3px 5px;border-radius:5px;border:1px solid currentColor;border-bottom-width:2px;opacity:.85}
+.tip kbd{border-color:color-mix(in srgb,var(--bg) 55%,transparent)}
+.keys-list{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;align-items:center;margin:4px 0 10px}
+.keys-list dt{justify-self:start}
+.keys-list dt .kbd-row{margin:0}
+.keys-list dd{margin:0;font-size:13px}
+.keys-list kbd{font-size:11.5px;padding:4px 7px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -347,6 +369,7 @@ h3.sub{font-size:12px;color:var(--muted);font-weight:650;margin:16px 0 8px}
   <div class="top-actions">
     <button type="button" class="lang-btn" id="lang" lang="ar" title="Interface language">العربية</button>
     <span class="top-sep" aria-hidden="true"></span>
+    <button type="button" class="icon-btn" id="keys-btn" aria-label="Keyboard shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/></svg></button>
     <button type="button" class="icon-btn panel-tg" id="tg-left" aria-label="Settings panel" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path class="fillbar" d="M3.8 5h4.4v14H3.8z"/></svg></button>
     <button type="button" class="icon-btn panel-tg" id="tg-pv" aria-label="Preview panel" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/><path class="fillbar" d="M15.8 5h4.4v14h-4.4z"/></svg></button>
     <span class="top-sep" aria-hidden="true"></span>
@@ -544,8 +567,15 @@ h3.sub{font-size:12px;color:var(--muted);font-weight:650;margin:16px 0 8px}
       <button type="button" id="t-down" aria-label="Shift down">↓</button>
       <button type="button" id="t-clear">Clear</button>
     </div>
-    <div class="ed-wrap">
+    <div class="ed-stage">
+    <div class="ed-wrap" id="ed-wrap">
       <svg id="editor" tabindex="0" role="application" aria-roledescription="pixel grid" aria-label="Glyph grid. Arrow keys move the cursor (with the Move tool: the picked pixels), Space toggles, Delete erases."></svg>
+    </div>
+    <div class="ed-zoom" role="group" aria-label="Zoom">
+      <button type="button" id="z-out" aria-label="Zoom out">−</button>
+      <button type="button" id="z-fit" class="z-val" aria-label="Fit the grid to the area">100%</button>
+      <button type="button" id="z-in" aria-label="Zoom in">+</button>
+    </div>
     </div>
     <p class="ed-status" id="ed-status" aria-live="polite"></p>
   </section>
@@ -4507,6 +4537,21 @@ const I18N_AR = {
   'Font conversion failed': 'فشل تحويل الخط', 'Could not open the project inside the font': 'تعذّر فتح المشروع المحفوظ داخل الخط',
   'Could not rebuild the font': 'تعذّرت إعادة بناء الخط', 'Font not loaded: file could not be read': 'لم يُحمَّل الخط: تعذّرت قراءة الملف',
   // tooltips
+  'Keyboard shortcuts': 'اختصارات لوحة المفاتيح', 'New project': 'مشروع جديد', 'New project (when the browser keeps Ctrl+N)': 'مشروع جديد (إن احتفظ المتصفح بـ Ctrl+N لنفسه)',
+  'Save the project (JSON file)': 'حفظ المشروع (ملف JSON)', 'Export the font as OTF': 'تصدير الخط بصيغة OTF',
+  'Single-key shortcuts do not work while you type in a text box; Ctrl shortcuts do.': 'اختصارات المفتاح الواحد لا تعمل أثناء الكتابة في مربع نص، أما اختصارات Ctrl فتعمل.', 'Tools': 'الأدوات', 'Letters': 'الحروف', 'View': 'العرض',
+  'Draw tool': 'أداة الرسم', 'Erase tool': 'أداة المسح', 'Move tool': 'أداة التحريك', 'Mirror the letter': 'اقلب الحرف أفقياً',
+  'Shift the letter left': 'أزح الحرف لليسار', 'Shift the letter right': 'أزح الحرف لليمين', 'Shift the letter up': 'أزح الحرف للأعلى', 'Shift the letter down': 'أزح الحرف للأسفل',
+  'Clear the letter': 'امسح الحرف كله', 'Fit the grid': 'ملاءمة الشبكة', 'Focus: hide or show both panels': 'التركيز: إخفاء اللوحتين أو إظهارهما',
+  'This list of shortcuts': 'قائمة الاختصارات هذه', 'Shortcuts do not work while you type in a text box.': 'لا تعمل الاختصارات أثناء الكتابة في مربع نص.',
+  'Zoom in (or Ctrl + mouse wheel)': 'تكبير (أو Ctrl مع عجلة الفأرة)', 'Zoom out (or Ctrl + mouse wheel)': 'تصغير (أو Ctrl مع عجلة الفأرة)',
+  'Fit the grid to the drawing area': 'ملاءمة الشبكة لمساحة الرسم', 'Previous letter': 'الحرف السابق', 'Next letter': 'الحرف التالي',
+  'Undo the last change': 'تراجع عن آخر تغيير', 'Redo what you undid': 'أعد ما تراجعت عنه',
+  'Zoom': 'التكبير', 'Zoom in': 'تكبير', 'Zoom out': 'تصغير', 'Fit the grid to the area': 'ملاءمة الشبكة للمساحة',
+  'Zoom in (+ key, or Ctrl + mouse wheel)': 'تكبير (مفتاح + أو Ctrl مع عجلة الفأرة)',
+  'Zoom out (− key, or Ctrl + mouse wheel)': 'تصغير (مفتاح − أو Ctrl مع عجلة الفأرة)',
+  'Fit the grid to the drawing area (0 key)': 'ملاءمة الشبكة لمساحة الرسم (مفتاح 0)',
+  'When zoomed: scroll to move around, or drag with the middle mouse button': 'عند التكبير: مرّر للتنقل، أو اسحب بزر الفأرة الأوسط',
   'Settings panel': 'لوحة الإعدادات', 'Preview panel': 'لوحة المعاينة',
   'Show or hide the settings panel (more room for drawing)': 'إظهار لوحة الإعدادات أو إخفاؤها (مساحة أكبر للرسم)',
   'Show or hide the preview panel (more room for drawing)': 'إظهار لوحة المعاينة أو إخفاؤها (مساحة أكبر للرسم)',
@@ -4657,10 +4702,11 @@ const I18N_LATE = [
 
 const TIPS = {
   lang: 'Switch the interface between Arabic and English',
+  'keys-btn': 'Keyboard shortcuts',
   'tg-left': 'Show or hide the settings panel (more room for drawing)',
   'tg-pv': 'Show or hide the preview panel (more room for drawing)',
-  undo: 'Undo the last change (Ctrl+Z)',
-  redo: 'Redo what you undid (Ctrl+Shift+Z)',
+  undo: 'Undo the last change',
+  redo: 'Redo what you undid',
   theme: 'Switch between the light and dark theme',
   'tab:look': 'Pixel styles, and effects for traced outlines',
   'tab:grid': 'Grid size and baseline of every letter',
@@ -4686,8 +4732,11 @@ const TIPS = {
   'pj-open': 'Open a saved JSON project or a font exported from Qatra',
   'pj-starter': 'Replace every letter with the starter drawings',
   'pj-blank': 'Empty every letter to draw from nothing',
-  prev: 'Previous letter ( [ )',
-  next: 'Next letter ( ] )',
+  'z-in': 'Zoom in (or Ctrl + mouse wheel)',
+  'z-out': 'Zoom out (or Ctrl + mouse wheel)',
+  'z-fit': 'Fit the grid to the drawing area',
+  prev: 'Previous letter',
+  next: 'Next letter',
   't-mirror': 'Flip the letter left to right',
   't-left': 'Move the letter (or the picked pixels) one cell left',
   't-right': 'Move the letter (or the picked pixels) one cell right',
@@ -4733,13 +4782,87 @@ function tipText(el) {
   }
   return el.getAttribute('data-tip') || '';
 }
+
+/* ---------- keyboard shortcuts: one table drives the keys, the tooltip badges and the list ----------
+   Letters are matched by e.code, so they work the same on an Arabic keyboard layout. */
+const SHORTCUTS = [
+  // Ctrl+N belongs to the browser (new window) in most of them, so Alt+N does the same
+  { group: 'Project', keys: ['Ctrl', 'N'], what: 'New project', tip: 'pj-new', code: ['KeyN'], ctrl: true, run: () => $('pj-new').click() },
+  { group: 'Project', keys: ['Alt', 'N'], what: 'New project (when the browser keeps Ctrl+N)', code: ['KeyN'], alt: true, run: () => $('pj-new').click() },
+  { group: 'Project', keys: ['Ctrl', 'S'], what: 'Save the project (JSON file)', tip: 'pj-save', code: ['KeyS'], ctrl: true, run: () => $('pj-save').click() },
+  { group: 'Project', keys: ['Ctrl', 'G'], what: 'Export the font as OTF', tip: 'ex-otf', code: ['KeyG'], ctrl: true, run: () => $('ex-otf').click() },
+  { group: 'Tools', keys: ['B'], what: 'Draw tool', tip: 'tool:draw', code: ['KeyB'], run: () => pickTool('draw') },
+  { group: 'Tools', keys: ['E'], what: 'Erase tool', tip: 'tool:erase', code: ['KeyE'], run: () => pickTool('erase') },
+  { group: 'Tools', keys: ['V'], what: 'Move tool', tip: 'tool:move', code: ['KeyV', 'KeyM'], run: () => pickTool('move') },
+  { group: 'Tools', keys: ['H'], what: 'Mirror the letter', tip: 't-mirror', code: ['KeyH'], run: () => $('t-mirror').click() },
+  { group: 'Tools', keys: ['Shift', '←'], what: 'Shift the letter left', tip: 't-left', code: ['ArrowLeft'], shift: true, run: () => $('t-left').click() },
+  { group: 'Tools', keys: ['Shift', '→'], what: 'Shift the letter right', tip: 't-right', code: ['ArrowRight'], shift: true, run: () => $('t-right').click() },
+  { group: 'Tools', keys: ['Shift', '↑'], what: 'Shift the letter up', tip: 't-up', code: ['ArrowUp'], shift: true, run: () => $('t-up').click() },
+  { group: 'Tools', keys: ['Shift', '↓'], what: 'Shift the letter down', tip: 't-down', code: ['ArrowDown'], shift: true, run: () => $('t-down').click() },
+  { group: 'Tools', keys: ['Shift', 'Delete'], what: 'Clear the letter', tip: 't-clear', code: ['Delete', 'Backspace'], shift: true, run: () => $('t-clear').click() },
+  { group: 'Tools', keys: ['Ctrl', 'Z'], what: 'Undo', tip: 'undo' },
+  { group: 'Tools', keys: ['Ctrl', 'Shift', 'Z'], what: 'Redo', tip: 'redo' },
+  { group: 'Letters', keys: ['['], what: 'Previous letter', tip: 'prev', code: ['BracketLeft', 'PageUp'], run: () => $('prev').click() },
+  { group: 'Letters', keys: [']'], what: 'Next letter', tip: 'next', code: ['BracketRight', 'PageDown'], run: () => $('next').click() },
+  { group: 'View', keys: ['+'], what: 'Zoom in', tip: 'z-in', code: ['Equal', 'NumpadAdd'], anyShift: true, run: () => stepZoom(1) },
+  { group: 'View', keys: ['−'], what: 'Zoom out', tip: 'z-out', code: ['Minus', 'NumpadSubtract'], anyShift: true, run: () => stepZoom(-1) },
+  { group: 'View', keys: ['0'], what: 'Fit the grid', tip: 'z-fit', code: ['Digit0', 'Numpad0'], run: () => setZoom(1) },
+  { group: 'View', keys: ['1'], what: 'Settings panel', tip: 'tg-left', code: ['Digit1', 'Numpad1'], run: () => $('tg-left').click() },
+  { group: 'View', keys: ['2'], what: 'Preview panel', tip: 'tg-pv', code: ['Digit2', 'Numpad2'], run: () => $('tg-pv').click() },
+  { group: 'View', keys: ['F'], what: 'Focus: hide or show both panels', code: ['KeyF'], run: () => { const all = panels.left || panels.pv; setPanels(!all, !all); } },
+  { group: 'View', keys: ['?'], what: 'This list of shortcuts', tip: 'keys-btn', code: ['Slash'], shift: true, run: () => showShortcuts() },
+];
+const SHORTCUT_TIP = {};
+for (const s of SHORTCUTS) if (s.tip) SHORTCUT_TIP[s.tip] = s.keys;
+const kbdChips = keys => h('span', { class: 'kbd-row', dir: 'ltr' }, ...keys.map(k => h('kbd', { text: k })));
+function pickTool(v) {
+  const r = document.querySelector('input[name=tool][value=' + v + ']');
+  if (!r || r.disabled || r.checked) return;
+  r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+}
+// e.code where the keyboard gives it; otherwise the character (some devices and remote tools send no code)
+const CODE_KEYS = { Equal: ['=', '+'], NumpadAdd: ['+'], Minus: ['-', '_', '−'], NumpadSubtract: ['-'], BracketLeft: ['['], BracketRight: [']'], Slash: ['/', '?'] };
+function codeMatch(c, e) {
+  if (e.code) return e.code === c;
+  if (/^Key[A-Z]$/.test(c)) return e.key.toLowerCase() === c.slice(3).toLowerCase();
+  if (/^(Digit|Numpad)\d$/.test(c)) return e.key === c.slice(-1);
+  return (CODE_KEYS[c] || [c]).includes(e.key);
+}
+function onShortcut(e) {
+  const mod = e.ctrlKey || e.metaKey;
+  if (e.defaultPrevented || e.repeat && !(e.code || e.key).startsWith('Arrow')) return;
+  const t = e.target;
+  // Ctrl and Alt shortcuts work everywhere, the single keys not while typing
+  if (!mod && !e.altKey && t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+    (t.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(t.type)))) return;
+  if (document.querySelector('dialog[open]') && !(e.code === 'Slash' && e.shiftKey)) return;
+  const s = SHORTCUTS.find(x => x.run && x.code.some(c => codeMatch(c, e)) && !!x.ctrl === mod && !!x.alt === e.altKey &&
+    (x.anyShift || !!x.shift === e.shiftKey));
+  if (!s) return;
+  e.preventDefault(); hideTip(); s.run();
+}
+function showShortcuts() {
+  const dlg = $('report');
+  if (dlg.open) { dlg.close(); return; }
+  const body = [h('h2', { id: 'report-title', text: 'Keyboard shortcuts' })];
+  for (const g of ['Project', 'Tools', 'Letters', 'View']) {
+    body.push(h('h3', { class: 'rep-h', text: g }));
+    body.push(h('dl', { class: 'keys-list' }, ...SHORTCUTS.filter(s => s.group === g).flatMap(s => [h('dt', {}, kbdChips(s.keys)), h('dd', { text: s.what })])));
+  }
+  body.push(h('p', { class: 'hint', text: 'Single-key shortcuts do not work while you type in a text box; Ctrl shortcuts do.' }));
+  const close = h('button', { type: 'button', class: 'primary', text: 'OK', onclick: () => dlg.close() });
+  body.push(h('div', { class: 'btns rep-btns' }, close));
+  $('report-body').replaceChildren(...body);
+  dlg.showModal(); close.focus();
+}
 function showTip(el, now) {
   clearTimeout(TIP.timer);
   const go = () => {
     const text = tipText(el);
     if (!text || !el.isConnected) return hideTip();
     const t = TIP.el;
-    t.textContent = text;
+    const keys = SHORTCUT_TIP[tipKey(el)];
+    t.replaceChildren(text, ...(keys ? [kbdChips(keys)] : []));
     TIP.target = el;
     el.setAttribute('aria-describedby', 'tip');
     t.classList.add('show');
@@ -4779,6 +4902,8 @@ function initTips() {
     if (el && e.target.matches(':focus-visible')) showTip(el, true); else hideTip();
   });
   document.addEventListener('focusout', hideTip);
+  document.addEventListener('keydown', onShortcut);
+  $('keys-btn').addEventListener('click', showShortcuts);
 }
 
 /* ---------- the export report: what went into the file and what did not ---------- */
@@ -5292,6 +5417,7 @@ function renderVectorEditor() {
   const o = glyphOutline(P, sel), M = o.metrics, box = lineBox(P), yb = 0.5 - P.grid.baseline;
   const W = Math.max(M.adv, box.height * 0.5), pad = 1, x0 = M.L - (W - M.adv) / 2 - pad;
   svg.setAttribute('viewBox', [x0, -box.top - pad, W + 2 * pad, box.height + 2 * pad].map(v => +v.toFixed(3)).join(' '));
+  if (edZoom !== 1) applyZoom(); // the grid's box changes with its size
   const kids = [sv('rect', { class: 'cellbg', x: M.L, y: -box.top, width: Math.max(M.adv, 0.01), height: box.height })];
   const d = segsToD(o.contours, 0, 0, 1, 4);
   if (d) kids.push(sv('path', { class: 'ink', d, 'fill-rule': 'nonzero' }));
@@ -5312,6 +5438,7 @@ function renderEditor() {
   const svg = $('editor'), { cols, rows, baseline } = P.grid;
   const pad = 1.25;
   svg.setAttribute('viewBox', [-0.5 - pad, -0.5 - pad, cols + pad + 0.45, rows + pad + 0.45].map(v => +v.toFixed(3)).join(' '));
+  if (edZoom !== 1) applyZoom(); // the grid's box changes with its size
   const b = bitsSel(), def = selDef() || {}, join = def.join || {};
   const kids = [];
   kids.push(sv('rect', { class: 'cellbg', x: -0.5, y: -0.5, width: cols, height: rows }));
@@ -5495,6 +5622,13 @@ function bindEditor() {
   svg.addEventListener('focus', scheduleEditor);
   svg.addEventListener('blur', scheduleEditor);
   svg.addEventListener('keydown', e => {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); stepZoom(1); return; }
+      if (e.key === '-' || e.key === '_') { e.preventDefault(); stepZoom(-1); return; }
+      if (e.key === '0') { e.preventDefault(); setZoom(1); return; }
+    }
+    // Shift+arrows and Shift+Delete belong to the letter-wide shortcuts (see SHORTCUTS)
+    if (e.shiftKey && /^(Arrow|Delete$|Backspace$)/.test(e.key) && !(tool === 'move' && pickedCells().length)) return;
     const { cols, rows } = P.grid;
     if (tool === 'move' && !P.vector) {
       const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -6210,6 +6344,70 @@ function syncEffects() {
 }
 
 /* ---------- settings tabs ---------- */
+/* ---- zoom of the drawing grid: 100% fits the area; above it the area scrolls ---- */
+const ZOOM_KEY = 'qatra.zoom', ZOOM_STEPS = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5];
+let edZoom = 1;
+function applyZoom() {
+  const wrap = $('ed-wrap'), svg = $('editor');
+  if (edZoom === 1) { svg.style.width = ''; svg.style.height = ''; wrap.classList.remove('zoomed'); }
+  else {
+    wrap.classList.add('zoomed');
+    // the grid's own box at 100% (the viewBox fitted into the area), times the zoom
+    const vb = (svg.getAttribute('viewBox') || '0 0 1 1').split(' ').map(Number);
+    const fit = Math.min(wrap.clientWidth / vb[2], wrap.clientHeight / vb[3]);
+    svg.style.width = Math.round(vb[2] * fit * edZoom) + 'px';
+    svg.style.height = Math.round(vb[3] * fit * edZoom) + 'px';
+  }
+  $('z-fit').textContent = Math.round(edZoom * 100) + '%';
+  $('z-out').disabled = edZoom <= ZOOM_STEPS[0];
+  $('z-in').disabled = edZoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1];
+}
+/* keeps the point under (ax, ay) of the area, or its centre, in place */
+function setZoom(z, ax, ay) {
+  const wrap = $('ed-wrap');
+  z = clamp(z, ZOOM_STEPS[0], ZOOM_STEPS[ZOOM_STEPS.length - 1]);
+  if (z === edZoom) return;
+  if (ax == null) { ax = wrap.clientWidth / 2; ay = wrap.clientHeight / 2; }
+  const fx = (wrap.scrollLeft + ax) / Math.max(1, wrap.scrollWidth), fy = (wrap.scrollTop + ay) / Math.max(1, wrap.scrollHeight);
+  edZoom = z; applyZoom();
+  wrap.scrollLeft = fx * wrap.scrollWidth - ax; wrap.scrollTop = fy * wrap.scrollHeight - ay;
+  storageSet(ZOOM_KEY, String(z));
+}
+function stepZoom(dir, ax, ay) {
+  const i = ZOOM_STEPS.findIndex(s => s >= edZoom - 1e-6);
+  setZoom(ZOOM_STEPS[clamp((ZOOM_STEPS[i] > edZoom + 1e-6 && dir > 0 ? i - 1 : i) + dir, 0, ZOOM_STEPS.length - 1)], ax, ay);
+}
+function bindZoom() {
+  const wrap = $('ed-wrap');
+  const z = Number(storageGet(ZOOM_KEY));
+  edZoom = ZOOM_STEPS.includes(z) ? z : 1;
+  $('z-in').addEventListener('click', () => stepZoom(1));
+  $('z-out').addEventListener('click', () => stepZoom(-1));
+  $('z-fit').addEventListener('click', () => setZoom(1));
+  wrap.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const r = wrap.getBoundingClientRect();
+    stepZoom(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  // middle-button drag moves around a zoomed grid
+  let pan = null;
+  wrap.addEventListener('pointerdown', e => {
+    if (e.button !== 1 || edZoom === 1) return;
+    e.preventDefault(); e.stopPropagation();
+    pan = { id: e.pointerId, x: e.clientX, y: e.clientY, l: wrap.scrollLeft, t: wrap.scrollTop };
+    wrap.setPointerCapture(e.pointerId); wrap.classList.add('panning');
+  }, true);
+  wrap.addEventListener('mousedown', e => { if (e.button === 1 && edZoom !== 1) e.preventDefault(); }); // no autoscroll
+  wrap.addEventListener('pointermove', e => { if (pan && e.pointerId === pan.id) { wrap.scrollLeft = pan.l - (e.clientX - pan.x); wrap.scrollTop = pan.t - (e.clientY - pan.y); } });
+  const end = e => { if (pan && e.pointerId === pan.id) { pan = null; wrap.classList.remove('panning'); } };
+  wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+  if (typeof ResizeObserver === 'function') {
+    let last = '';
+    new ResizeObserver(() => { const k = wrap.clientWidth + 'x' + wrap.clientHeight; if (k !== last) { last = k; if (edZoom !== 1) applyZoom(); } }).observe(wrap);
+  }
+  applyZoom();
+}
 const TAB_KEY = 'qatra.tab', PANEL_KEY = 'qatra.panels';
 const panels = { left: true, pv: true };
 function setPanels(left, pv, quiet) {
@@ -6248,6 +6446,7 @@ function bindTabs() {
   try { pn = Object.assign(pn, JSON.parse(storageGet(PANEL_KEY) || '{}')); } catch (e) { /* default */ }
   setPanels(pn.left !== false, pn.pv !== false, true);
   $('tg-left').addEventListener('click', () => setPanels(!panels.left, panels.pv));
+  bindZoom();
   $('tg-pv').addEventListener('click', () => setPanels(panels.left, !panels.pv));
   // phones: the preview stays pinned only while the settings are on screen
   if (typeof IntersectionObserver === 'function')

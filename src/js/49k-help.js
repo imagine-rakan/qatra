@@ -5,10 +5,11 @@
 
 const TIPS = {
   lang: 'Switch the interface between Arabic and English',
+  'keys-btn': 'Keyboard shortcuts',
   'tg-left': 'Show or hide the settings panel (more room for drawing)',
   'tg-pv': 'Show or hide the preview panel (more room for drawing)',
-  undo: 'Undo the last change (Ctrl+Z)',
-  redo: 'Redo what you undid (Ctrl+Shift+Z)',
+  undo: 'Undo the last change',
+  redo: 'Redo what you undid',
   theme: 'Switch between the light and dark theme',
   'tab:look': 'Pixel styles, and effects for traced outlines',
   'tab:grid': 'Grid size and baseline of every letter',
@@ -34,8 +35,11 @@ const TIPS = {
   'pj-open': 'Open a saved JSON project or a font exported from Qatra',
   'pj-starter': 'Replace every letter with the starter drawings',
   'pj-blank': 'Empty every letter to draw from nothing',
-  prev: 'Previous letter ( [ )',
-  next: 'Next letter ( ] )',
+  'z-in': 'Zoom in (or Ctrl + mouse wheel)',
+  'z-out': 'Zoom out (or Ctrl + mouse wheel)',
+  'z-fit': 'Fit the grid to the drawing area',
+  prev: 'Previous letter',
+  next: 'Next letter',
   't-mirror': 'Flip the letter left to right',
   't-left': 'Move the letter (or the picked pixels) one cell left',
   't-right': 'Move the letter (or the picked pixels) one cell right',
@@ -81,13 +85,87 @@ function tipText(el) {
   }
   return el.getAttribute('data-tip') || '';
 }
+
+/* ---------- keyboard shortcuts: one table drives the keys, the tooltip badges and the list ----------
+   Letters are matched by e.code, so they work the same on an Arabic keyboard layout. */
+const SHORTCUTS = [
+  // Ctrl+N belongs to the browser (new window) in most of them, so Alt+N does the same
+  { group: 'Project', keys: ['Ctrl', 'N'], what: 'New project', tip: 'pj-new', code: ['KeyN'], ctrl: true, run: () => $('pj-new').click() },
+  { group: 'Project', keys: ['Alt', 'N'], what: 'New project (when the browser keeps Ctrl+N)', code: ['KeyN'], alt: true, run: () => $('pj-new').click() },
+  { group: 'Project', keys: ['Ctrl', 'S'], what: 'Save the project (JSON file)', tip: 'pj-save', code: ['KeyS'], ctrl: true, run: () => $('pj-save').click() },
+  { group: 'Project', keys: ['Ctrl', 'G'], what: 'Export the font as OTF', tip: 'ex-otf', code: ['KeyG'], ctrl: true, run: () => $('ex-otf').click() },
+  { group: 'Tools', keys: ['B'], what: 'Draw tool', tip: 'tool:draw', code: ['KeyB'], run: () => pickTool('draw') },
+  { group: 'Tools', keys: ['E'], what: 'Erase tool', tip: 'tool:erase', code: ['KeyE'], run: () => pickTool('erase') },
+  { group: 'Tools', keys: ['V'], what: 'Move tool', tip: 'tool:move', code: ['KeyV', 'KeyM'], run: () => pickTool('move') },
+  { group: 'Tools', keys: ['H'], what: 'Mirror the letter', tip: 't-mirror', code: ['KeyH'], run: () => $('t-mirror').click() },
+  { group: 'Tools', keys: ['Shift', '←'], what: 'Shift the letter left', tip: 't-left', code: ['ArrowLeft'], shift: true, run: () => $('t-left').click() },
+  { group: 'Tools', keys: ['Shift', '→'], what: 'Shift the letter right', tip: 't-right', code: ['ArrowRight'], shift: true, run: () => $('t-right').click() },
+  { group: 'Tools', keys: ['Shift', '↑'], what: 'Shift the letter up', tip: 't-up', code: ['ArrowUp'], shift: true, run: () => $('t-up').click() },
+  { group: 'Tools', keys: ['Shift', '↓'], what: 'Shift the letter down', tip: 't-down', code: ['ArrowDown'], shift: true, run: () => $('t-down').click() },
+  { group: 'Tools', keys: ['Shift', 'Delete'], what: 'Clear the letter', tip: 't-clear', code: ['Delete', 'Backspace'], shift: true, run: () => $('t-clear').click() },
+  { group: 'Tools', keys: ['Ctrl', 'Z'], what: 'Undo', tip: 'undo' },
+  { group: 'Tools', keys: ['Ctrl', 'Shift', 'Z'], what: 'Redo', tip: 'redo' },
+  { group: 'Letters', keys: ['['], what: 'Previous letter', tip: 'prev', code: ['BracketLeft', 'PageUp'], run: () => $('prev').click() },
+  { group: 'Letters', keys: [']'], what: 'Next letter', tip: 'next', code: ['BracketRight', 'PageDown'], run: () => $('next').click() },
+  { group: 'View', keys: ['+'], what: 'Zoom in', tip: 'z-in', code: ['Equal', 'NumpadAdd'], anyShift: true, run: () => stepZoom(1) },
+  { group: 'View', keys: ['−'], what: 'Zoom out', tip: 'z-out', code: ['Minus', 'NumpadSubtract'], anyShift: true, run: () => stepZoom(-1) },
+  { group: 'View', keys: ['0'], what: 'Fit the grid', tip: 'z-fit', code: ['Digit0', 'Numpad0'], run: () => setZoom(1) },
+  { group: 'View', keys: ['1'], what: 'Settings panel', tip: 'tg-left', code: ['Digit1', 'Numpad1'], run: () => $('tg-left').click() },
+  { group: 'View', keys: ['2'], what: 'Preview panel', tip: 'tg-pv', code: ['Digit2', 'Numpad2'], run: () => $('tg-pv').click() },
+  { group: 'View', keys: ['F'], what: 'Focus: hide or show both panels', code: ['KeyF'], run: () => { const all = panels.left || panels.pv; setPanels(!all, !all); } },
+  { group: 'View', keys: ['?'], what: 'This list of shortcuts', tip: 'keys-btn', code: ['Slash'], shift: true, run: () => showShortcuts() },
+];
+const SHORTCUT_TIP = {};
+for (const s of SHORTCUTS) if (s.tip) SHORTCUT_TIP[s.tip] = s.keys;
+const kbdChips = keys => h('span', { class: 'kbd-row', dir: 'ltr' }, ...keys.map(k => h('kbd', { text: k })));
+function pickTool(v) {
+  const r = document.querySelector('input[name=tool][value=' + v + ']');
+  if (!r || r.disabled || r.checked) return;
+  r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+}
+// e.code where the keyboard gives it; otherwise the character (some devices and remote tools send no code)
+const CODE_KEYS = { Equal: ['=', '+'], NumpadAdd: ['+'], Minus: ['-', '_', '−'], NumpadSubtract: ['-'], BracketLeft: ['['], BracketRight: [']'], Slash: ['/', '?'] };
+function codeMatch(c, e) {
+  if (e.code) return e.code === c;
+  if (/^Key[A-Z]$/.test(c)) return e.key.toLowerCase() === c.slice(3).toLowerCase();
+  if (/^(Digit|Numpad)\d$/.test(c)) return e.key === c.slice(-1);
+  return (CODE_KEYS[c] || [c]).includes(e.key);
+}
+function onShortcut(e) {
+  const mod = e.ctrlKey || e.metaKey;
+  if (e.defaultPrevented || e.repeat && !(e.code || e.key).startsWith('Arrow')) return;
+  const t = e.target;
+  // Ctrl and Alt shortcuts work everywhere, the single keys not while typing
+  if (!mod && !e.altKey && t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+    (t.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(t.type)))) return;
+  if (document.querySelector('dialog[open]') && !(e.code === 'Slash' && e.shiftKey)) return;
+  const s = SHORTCUTS.find(x => x.run && x.code.some(c => codeMatch(c, e)) && !!x.ctrl === mod && !!x.alt === e.altKey &&
+    (x.anyShift || !!x.shift === e.shiftKey));
+  if (!s) return;
+  e.preventDefault(); hideTip(); s.run();
+}
+function showShortcuts() {
+  const dlg = $('report');
+  if (dlg.open) { dlg.close(); return; }
+  const body = [h('h2', { id: 'report-title', text: 'Keyboard shortcuts' })];
+  for (const g of ['Project', 'Tools', 'Letters', 'View']) {
+    body.push(h('h3', { class: 'rep-h', text: g }));
+    body.push(h('dl', { class: 'keys-list' }, ...SHORTCUTS.filter(s => s.group === g).flatMap(s => [h('dt', {}, kbdChips(s.keys)), h('dd', { text: s.what })])));
+  }
+  body.push(h('p', { class: 'hint', text: 'Single-key shortcuts do not work while you type in a text box; Ctrl shortcuts do.' }));
+  const close = h('button', { type: 'button', class: 'primary', text: 'OK', onclick: () => dlg.close() });
+  body.push(h('div', { class: 'btns rep-btns' }, close));
+  $('report-body').replaceChildren(...body);
+  dlg.showModal(); close.focus();
+}
 function showTip(el, now) {
   clearTimeout(TIP.timer);
   const go = () => {
     const text = tipText(el);
     if (!text || !el.isConnected) return hideTip();
     const t = TIP.el;
-    t.textContent = text;
+    const keys = SHORTCUT_TIP[tipKey(el)];
+    t.replaceChildren(text, ...(keys ? [kbdChips(keys)] : []));
     TIP.target = el;
     el.setAttribute('aria-describedby', 'tip');
     t.classList.add('show');
@@ -127,6 +205,8 @@ function initTips() {
     if (el && e.target.matches(':focus-visible')) showTip(el, true); else hideTip();
   });
   document.addEventListener('focusout', hideTip);
+  document.addEventListener('keydown', onShortcut);
+  $('keys-btn').addEventListener('click', showShortcuts);
 }
 
 /* ---------- the export report: what went into the file and what did not ---------- */
