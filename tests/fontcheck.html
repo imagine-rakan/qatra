@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>font check</title><body><pre id="o">running</pre><script>
+(async () => {
+  const exp = await (await fetch('out/expected.json')).json(); const res = {};
+  const ctx = document.createElement('canvas').getContext('2d');
+  for (const name of Object.keys(exp)) for (const ext of ['otf', 'woff']) {
+    const fam = 'T_' + name + '_' + ext;
+    const ff = new FontFace(fam, 'url(out/' + name + '.' + ext + ')');
+    try { await ff.load(); document.fonts.add(ff); } catch (e) { res[fam] = 'REJECTED ' + e; continue; }
+    ctx.font = '100px "' + fam + '"';
+    res[fam] = exp[name].map(x => { const w = ctx.measureText(x.t).width; return x.t.slice(0, 6) + ': font ' + w.toFixed(1) + ' / preview ' + (x.em * 100).toFixed(1); });
+  }
+  document.getElementById('o').textContent = JSON.stringify(res, null, 1);
+  window.__done = res;
+})();
+</script>

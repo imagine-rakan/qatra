@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT_HASH}}; style-src {{STYLE_HASH}}; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Qatra — liquid pixel type designer</title>
+<meta name="description" content="Draw a pixel alphabet with Latin and Arabic letters (or convert any font), render it as liquid pixels, lines, dots, rings and more, and export SVG, OTF, WOFF and variable fonts. Runs entirely in your browser.">
+<meta name="author" content="{{AUTHOR}}">
+<meta name="application-name" content="Qatra">
+<meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="{{CANONICAL}}">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 80'%3E%3Cpath fill='%23128a93' fill-rule='nonzero' d='{{LOGO_PATH_URL}}'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Qatra">
+<meta property="og:title" content="Qatra — liquid pixel type designer">
+<meta property="og:description" content="Draw a Latin + Arabic pixel alphabet, melt it with liquid joins, export SVG, OTF and WOFF.">
+<meta property="og:url" content="{{CANONICAL}}">
+<meta property="og:image" content="{{CANONICAL}}og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The word Qatra and its Arabic spelling drawn in rounded, liquid pixel letters">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Qatra — liquid pixel type designer">
+<meta name="twitter:description" content="Draw a Latin + Arabic pixel alphabet, melt it with liquid joins, export SVG, OTF and WOFF.">
+<meta name="twitter:image" content="{{CANONICAL}}og-image.png">
+<meta name="twitter:image:alt" content="The word Qatra and its Arabic spelling drawn in rounded, liquid pixel letters">
+<style>{{CSS}}</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 70 80" width="26" height="30" aria-hidden="true" focusable="false"><path fill="currentColor" d="{{LOGO_PATH}}"/></svg>
+    <span class="name">Qatra</span><span class="tag">liquid pixel type</span>
+  </div>
+  <div class="top-actions">
+    <button type="button" class="lang-btn" id="lang" lang="ar" title="Interface language">العربية</button>
+    <span class="top-sep" aria-hidden="true"></span>
+    <button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button type="button" class="icon-btn" id="theme" aria-label="Use dark theme" aria-pressed="false" title="Theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
+  </div>
+</header>
+<div id="banner" class="banner" role="alert" hidden></div>
+<main class="work">
+  <aside class="panel left" aria-label="Settings">
+    <nav class="side-tabs" role="tablist" aria-label="Settings">
+      <button type="button" role="tab" data-tab="look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.1-.2-.3-.4-.6-.4-1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.3-4-7.7-9-7.7Z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15.5" cy="8" r="1"/></svg><span>Look</span></button>
+      <button type="button" role="tab" data-tab="grid"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/></svg><span>Grid</span></button>
+      <button type="button" role="tab" data-tab="font"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 10 5h1l6 14M6.5 14h8"/><path d="M19 9v6m-3-3h6"/></svg><span>Font</span></button>
+      <button type="button" role="tab" data-tab="symbols"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7Z"/></svg><span>Symbols</span></button>
+      <button type="button" role="tab" data-tab="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span>Export</span></button>
+      <button type="button" role="tab" data-tab="project"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span>Project</span></button>
+    </nav>
+    <div class="side-body" id="side-body">
+    <section data-tab="look" class="group">
+      <h2 class="look-h">Look <span class="look-mode" id="look-mode"></span></h2>
+      <div id="fx-panel" hidden>
+        <p class="hint" id="fx-src"></p>
+        <h3 class="sub">Corners</h3>
+        <div class="styles cards" id="fx-corner-cards" role="radiogroup" aria-label="Corners"></div>
+        <div id="fx-round"></div>
+        <h3 class="sub">Fill</h3>
+        <div class="styles cards" id="fx-fill-cards" role="radiogroup" aria-label="Fill"></div>
+        <div id="fx-fill-ctl"></div>
+        <h3 class="sub">Shadow</h3>
+        <div class="styles cards" id="fx-shadow-cards" role="radiogroup" aria-label="Shadow"></div>
+        <div id="fx-shadow-opts">
+          <div class="dirs" id="fx-dir" role="radiogroup" aria-label="Shadow direction"></div>
+          <div id="fx-shadow-ctl"></div>
+        </div>
+        <h3 class="sub">Lines behind letters</h3>
+        <div class="styles cards" id="fx-lines-cards" role="radiogroup" aria-label="Lines behind letters"></div>
+        <div id="fx-lines-opts">
+          <label class="switch"><input type="checkbox" id="fx-bfit"><span>Cover the full letter height</span></label>
+          <div id="fx-lines-ctl"></div>
+        </div>
+        <div class="btns"><button type="button" id="fx-exit">Back to pixel letters</button></div>
+      </div>
+      <div id="pixel-shape">
+      <h3 class="sub">Pixel style</h3>
+      <div class="styles cards" id="styles" role="radiogroup" aria-label="Style"></div>
+      <label class="switch" id="liquid-row" title="Off: every pixel is drawn on its own and never melts into its neighbours"><input type="checkbox" id="liquid"><span>Liquid joins (pixels melt together)</span></label>
+      <div id="shape-sliders"></div>
+      <div class="row toggles">
+        <label class="switch"><input type="checkbox" id="merge"><span>Adjacent merge</span></label>
+        <div class="seg" role="radiogroup" aria-label="Merge direction" id="merge-dir">
+          <label><input type="radio" name="mdir" value="h"><span>HOR</span></label>
+          <label><input type="radio" name="mdir" value="v"><span>VER</span></label>
+          <label><input type="radio" name="mdir" value="both"><span>Both</span></label>
+        </div>
+      </div>
+      <div class="row toggles">
+        <label class="switch"><input type="checkbox" id="diagonal"><span>Diagonal merge</span></label>
+        <label class="switch"><input type="checkbox" id="outline"><span>Outline only</span></label>
+      </div>
+      <p class="note" id="shape-note" hidden></p>
+      </div>
+    </section>
+    <section data-tab="grid" class="group" id="grid-sec">
+      <h2>Grid</h2>
+      <div class="grid3">
+        <label class="num">Columns<input type="number" id="cols" min="3" max="20" step="1" inputmode="numeric"></label>
+        <label class="num">Rows<input type="number" id="rows" min="5" max="24" step="1" inputmode="numeric"></label>
+        <label class="num">Baseline<input type="number" id="baseline" min="1" max="24" step="1" inputmode="numeric"></label>
+      </div>
+      <label class="switch"><input type="checkbox" id="stretch"><span>Stretch glyphs to fit</span></label>
+      <p class="err" id="grid-err" role="alert" hidden></p>
+    </section>
+    <section data-tab="font" class="group" aria-labelledby="src-h">
+      <h2 id="src-h">Use a font</h2>
+      <p class="hint">Upload a TTF, OTF, WOFF or WOFF2 font. <b>Pixels</b> redraws its letters, including Arabic forms, in the grid with the pixel styles. <b>Outlines</b> keeps the font's own smooth shapes and adds effects: rounded corners, outline, inline, stripes, shadows and lines behind the letters. The font stays in this browser. Use only fonts whose licence allows derivative works.</p>
+      <div class="seg wide" role="radiogroup" aria-label="Result">
+        <label><input type="radio" name="srcmode" value="pixel" checked><span>Pixels</span></label>
+        <label><input type="radio" name="srcmode" value="vector"><span>Outlines + effects</span></label>
+      </div>
+      <div class="btns">
+        <button type="button" id="src-pick">Choose font…</button>
+        <button type="button" id="src-apply" class="primary" disabled>Apply to alphabet</button>
+      </div>
+      <input type="file" id="src-file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
+      <p class="hint" id="src-name" aria-live="polite">No font loaded.</p>
+      <div class="qatra-note" id="src-qatra" hidden>
+        <p id="src-qatra-msg"></p>
+        <button type="button" id="src-qatra-open" class="primary">Open as editable project</button>
+      </div>
+      <div id="src-opts" hidden>
+        <div id="src-pixel-opts">
+        <label class="txt">Grid height (more rows, more detail)<select id="src-rows">
+          <option value="0">Keep current grid</option>
+          <option value="12">12 rows</option>
+          <option value="16">16 rows</option>
+          <option value="20" selected>20 rows</option>
+          <option value="24">24 rows</option>
+        </select></label>
+        <div id="src-sliders"></div>
+        </div>
+        <div class="row toggles">
+          <label class="switch"><input type="checkbox" id="src-g-latin" checked><span>Latin</span></label>
+          <label class="switch"><input type="checkbox" id="src-g-arabic" checked><span>Arabic</span></label>
+        </div>
+        <div class="row toggles">
+          <label class="switch"><input type="checkbox" id="src-g-other" checked><span>Digits &amp; punctuation</span></label>
+          <label class="switch"><input type="checkbox" id="src-g-symbols" checked><span>Symbols</span></label>
+          <label class="switch"><input type="checkbox" id="src-g-ligs" checked><span>Ligatures</span></label>
+        </div>
+        <label class="switch" id="src-widen-row"><input type="checkbox" id="src-widen" checked><span>Widen grid to fit wide letters</span></label>
+        <p class="hint" id="src-report" aria-live="polite"></p>
+      </div>
+    </section>
+    <section data-tab="symbols" class="group">
+      <h2>Symbols</h2>
+      <div class="grid2">
+        <label class="txt">Name<input type="text" id="sym-name" maxlength="64" autocomplete="off" spellcheck="false"></label>
+        <label class="txt">Character<input type="text" id="sym-char" maxlength="12" autocomplete="off" spellcheck="false" placeholder="auto"></label>
+      </div>
+      <div class="btns">
+        <button type="button" id="sym-add">Add symbol</button>
+        <button type="button" id="sym-random">Random symbol</button>
+      </div>
+      <p class="err" id="sym-err" role="alert" hidden></p>
+      <ul class="sym-list" id="sym-list" aria-label="Custom symbols"></ul>
+    </section>
+    <section data-tab="file" class="group">
+      <h2>Export</h2>
+      <label class="txt">Font family<input type="text" id="family" maxlength="63" autocomplete="off" spellcheck="false"></label>
+      <label class="switch"><input type="checkbox" id="name-tag"><span>Add the style to the font name</span></label>
+      <p class="hint" id="ps-name"></p>
+      <p class="err" id="family-err" role="alert" hidden></p>
+      <div class="btns">
+        <button type="button" id="ex-glyph">SVG glyph</button>
+        <button type="button" id="ex-alpha">SVG alphabet</button>
+        <button type="button" id="ex-spec">SVG specimen</button>
+        <button type="button" id="ex-otf" class="primary">OTF font</button>
+        <button type="button" id="ex-woff" class="primary">WOFF font</button>
+        <button type="button" id="ex-vttf">Variable TTF</button>
+        <button type="button" id="ex-vwoff">Variable WOFF</button>
+      </div>
+      <details class="ex-info" open>
+        <summary>Good to know before exporting</summary>
+        <ul>
+          <li>Only drawn letters go into the font. Empty ones are left out, and apps show them in another font.</li>
+          <li><b>OTF</b> is for installing on a computer, <b>WOFF</b> for websites. Both keep every style and effect.</li>
+          <li>Variable fonts are for the pixel styles only; outline-only mode is exported filled, and very large values are clamped to the axis limits.</li>
+          <li>Arabic forms, lam-alef, tashkeel and ligatures work in apps that shape Arabic: browsers, Word, Figma, and InDesign or Illustrator with the Middle Eastern composer.</li>
+          <li>Limits: 20 columns × 24 rows per letter, 500 ligatures, symbols on single characters.</li>
+          <li>Preview tracking and colours are not stored in the font, and fonts have no kerning or hinting.</li>
+          <li>Each font carries its project, so it reopens in Qatra for editing.</li>
+          <li>If you traced someone else's font, check that its licence allows derivative fonts.</li>
+        </ul>
+      </details>
+      <p class="hint">Fonts are snapshots: export again after edits. Variable fonts get one axis per Shape slider of the current style (for example ROND, JOIN, GAPS and THCK for liquid pixels, ELSZ and STRK for dots or rings), with your current values as the default.</p>
+    </section>
+    <section data-tab="project" class="group">
+      <h2>Project</h2>
+      <div class="btns">
+        <button type="button" id="pj-new" class="primary">New project…</button>
+        <button type="button" id="pj-save">Download JSON</button>
+        <button type="button" id="pj-open">Open project or font…</button>
+        <button type="button" id="pj-starter">Starter alphabet</button>
+        <button type="button" id="pj-blank">Blank alphabet</button>
+      </div>
+      <p class="hint">Your work is kept in this browser and reopens where you left off. <b>New project</b> starts again from the default settings (undo brings the old one back). <b>Open</b> takes a JSON project or a font exported from Qatra: the font opens as the same editable drawing, with its style and settings.</p>
+      <input type="file" id="pj-file" accept=".json,application/json,.otf,.ttf,.woff,font/otf,font/ttf,font/woff" hidden>
+      <p class="hint" id="save-state"></p>
+    </section>
+    <section data-tab="project" class="group about">
+      <p>Qatra {{VERSION}} · MIT licence · no third-party code · data stays in this browser.</p>
+    </section>
+    </div>
+  </aside>
+
+  <div class="workspace">
+  <section class="panel center" aria-label="Glyph editor">
+    <div class="ed-bar">
+      <button type="button" class="icon-btn" id="prev" aria-label="Previous character" title="Previous ( [ )"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <div class="ed-title"><span id="ed-char" class="ed-char"></span><span id="ed-meta" class="ed-meta"></span></div>
+      <button type="button" class="icon-btn" id="next" aria-label="Next character" title="Next ( ] )"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <div class="ed-tools" id="ed-tools">
+      <div class="seg" role="radiogroup" aria-label="Tool">
+        <label><input type="radio" name="tool" value="draw" checked><span>Draw</span></label>
+        <label><input type="radio" name="tool" value="erase"><span>Erase</span></label>
+        <label title="Move pixels: click a pixel, double-click a shape, or drag a box around pixels, then drag them (arrow keys move one cell). Shift+click adds or removes a pixel."><input type="radio" name="tool" value="move"><span>Move</span></label>
+      </div>
+      <button type="button" id="t-mirror">Mirror</button>
+      <button type="button" id="t-left" aria-label="Shift left">← Shift</button>
+      <button type="button" id="t-right" aria-label="Shift right">Shift →</button>
+      <button type="button" id="t-up" aria-label="Shift up">↑</button>
+      <button type="button" id="t-down" aria-label="Shift down">↓</button>
+      <button type="button" id="t-clear">Clear</button>
+    </div>
+    <div class="ed-wrap">
+      <svg id="editor" tabindex="0" role="application" aria-roledescription="pixel grid" aria-label="Glyph grid. Arrow keys move the cursor (with the Move tool: the picked pixels), Space toggles, Delete erases."></svg>
+    </div>
+    <p class="ed-status" id="ed-status" aria-live="polite"></p>
+  </section>
+
+  <aside class="panel right" aria-label="Alphabet">
+    <div class="alpha" id="alphabet"></div>
+  </aside>
+  </div>
+  <section class="panel preview" aria-label="Text preview">
+    <div class="pv-head"><h2>Preview</h2><span class="pv-hint">Click a letter to edit it</span></div>
+    <textarea id="text" rows="3" spellcheck="false" dir="auto" aria-label="Preview text" placeholder="Type to preview"></textarea>
+    <details class="pv-more"><summary>Size, spacing and colours</summary>
+    <div class="pv-controls" id="pv-controls">
+      <label class="switch"><input type="checkbox" id="prop"><span>Proportional spacing</span></label>
+      <label class="color">Ink<input type="color" id="ink"></label>
+      <label class="color">Paper<input type="color" id="paper"></label>
+    </div>
+    </details>
+    <div class="pv-scroll" id="pv-scroll"><svg id="preview" role="img" aria-label="Rendered preview text"></svg></div>
+    <p class="missing" id="missing" aria-live="polite"></p>
+  </section>
+</main>
+
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog class="report" id="report" aria-labelledby="report-title"><div id="report-body"></div></dialog>
+<script>{{JS}}</script>
+</body>
+</html>

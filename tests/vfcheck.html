@@ -1,0 +1,27 @@
+<!DOCTYPE html><meta charset="utf-8"><title>VF check</title>
+<style>body{font:12px monospace;background:#f3f0e8;color:#17171c;margin:10px}.r{font-size:46px;line-height:1.05;white-space:nowrap}.l{color:#888;margin-top:6px}</style>
+<div id="o"></div>
+<script>
+const rows = [
+  ['static OTF (project settings)', 'S', ''],
+  ['VF default', 'V', ''],
+  ['VF ROND 0 JOIN 0 (Square)', 'V', '"ROND" 0, "JOIN" 0'],
+  ['VF ROND 100 JOIN 50 (Liquid)', 'V', '"ROND" 100, "JOIN" 50'],
+  ['VF GAPS 40', 'V', '"GAPS" 40'],
+  ['VF THCK 50 (Heavy)', 'V', '"THCK" 50'],
+  ['VF ROND 100 GAPS 60 THCK 20', 'V', '"ROND" 100, "GAPS" 60, "THCK" 20'],
+];
+(async () => {
+  const res = {};
+  for (const [fam, url] of [['S', 'out/default.otf'], ['V', 'out/vf_default.ttf']]) {
+    try { const f = new FontFace(fam, `url(${url})`); await f.load(); document.fonts.add(f); res[fam] = 'loaded'; } catch (e) { res[fam] = 'FAILED ' + e; }
+  }
+  const o = document.getElementById('o');
+  for (const [label, fam, vs] of rows) {
+    const l = document.createElement('div'); l.className = 'l'; l.textContent = label; o.append(l);
+    const d = document.createElement('div'); d.className = 'r'; d.style.fontFamily = fam; if (vs) d.style.fontVariationSettings = vs;
+    d.textContent = 'Qatra AGR xyz 0123 سلام لا قطرة'; o.append(d);
+  }
+  document.title = 'done ' + JSON.stringify(res);
+})();
+</script>
