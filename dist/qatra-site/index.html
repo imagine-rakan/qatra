@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mo++97FnqYHXzf6z7AJ3IatCNM9GU83XAFWUCU7NLHg='; style-src 'sha256-HjR0ygzClfkCip2pdCAsgPlFCuFfdEBmMeqtzA0ngqs='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vTJ4TWiVrIqgLS1Qb6e8ZJIT+wVmn7ydq7wYgSd/0KI='; style-src 'sha256-HjR0ygzClfkCip2pdCAsgPlFCuFfdEBmMeqtzA0ngqs='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Qatra — liquid pixel type designer</title>
 <meta name="description" content="Draw a pixel alphabet with Latin and Arabic letters (or convert any font), render it as liquid pixels, lines, dots, rings and more, and export SVG, OTF, WOFF and variable fonts. Runs entirely in your browser.">
@@ -2099,6 +2099,7 @@ function serializeProject(p, pretty) {
     const vg = {};
     for (const [id, g] of p.vector.glyphs) { const e = { a: g.adv, c: g.contours }; if (g.l) e.l = 1; if (g.r) e.r = 1; vg[id] = e; }
     obj.vector = { name: p.vector.name, asc: p.vector.asc, desc: p.vector.desc, space: p.vector.space, glyphs: vg };
+    if (p.vector.pg) obj.vector.pixelGrid = Object.assign({}, p.vector.pg);
   }
   return pretty ? JSON.stringify(obj, null, 1) : JSON.stringify(obj);
 }
@@ -2153,7 +2154,13 @@ function parseVector(v, p) {
     }
     glyphs.set(id, Object.freeze({ adv, l: g.l === 1 || g.l === true, r: g.r === 1 || g.r === true, contours }));
   }
-  return Object.freeze({ name, asc, desc, space, glyphs });
+  // the grid of the pixel letters kept under the outlines (absent in older projects)
+  let pg = null;
+  const g0 = v.pixelGrid;
+  if (g0 && typeof g0 === 'object' && Number.isInteger(g0.cols) && Number.isInteger(g0.rows) && Number.isInteger(g0.baseline) &&
+    g0.cols >= MINC && g0.cols <= MAXC && g0.rows >= MINR && g0.rows <= MAXR && g0.baseline >= 1 && g0.baseline <= g0.rows)
+    pg = Object.freeze({ cols: g0.cols, rows: g0.rows, baseline: g0.baseline });
+  return Object.freeze(pg ? { name, asc, desc, space, glyphs, pg } : { name, asc, desc, space, glyphs });
 }
 function parseProject(text) {
   if (typeof text !== 'string') fail('File could not be read as text');
@@ -6149,8 +6156,10 @@ function applySource(auto) {
     };
     if (vec) {
       res = traceSourceFont(SRC.font, P, SRC.opt);
-      P.vector = res.vector; P.grid.rows = 20; P.grid.baseline = 15;
-      let mx = 0; for (const g of res.vector.glyphs.values()) mx = Math.max(mx, g.adv);
+      // the pixel letters stay in the project; keep the grid they were drawn for, so going back restores it
+      const pg = P.vector && P.vector.pg ? P.vector.pg : { cols: P.grid.cols, rows: P.grid.rows, baseline: P.grid.baseline };
+      P.vector = Object.freeze(Object.assign({}, res.vector, { pg })); P.grid.rows = 20; P.grid.baseline = 15;
+      let mx = 0; for (const g of P.vector.glyphs.values()) mx = Math.max(mx, g.adv);
       P.grid.cols = clamp(Math.ceil(mx / (UPM / 20)), MINC, MAXC);
       res.glyphs = new Map();
       dropLigs(id => { const g = res.vector.glyphs.get(id); return !!(g && g.contours.length); });
@@ -6323,7 +6332,7 @@ function bindEffects() {
   $('fx-bfit').addEventListener('change', e => setEffect('bfit', e.target.checked, e.target.checked ? 'Lines cover the full letter height' : 'Lines: set count and height yourself'));
   $('fx-exit').addEventListener('click', () => {
     if (!P.vector) return;
-    change(() => { P.vector = null; });
+    change(() => { const pg = P.vector.pg; P.vector = null; if (pg) P.grid = Object.assign({}, pg); });
     refreshEverything(); scheduleSave();
     toast('Back to pixel letters — undo returns to the outlines');
   });

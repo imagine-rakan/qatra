@@ -412,6 +412,7 @@ function serializeProject(p, pretty) {
     const vg = {};
     for (const [id, g] of p.vector.glyphs) { const e = { a: g.adv, c: g.contours }; if (g.l) e.l = 1; if (g.r) e.r = 1; vg[id] = e; }
     obj.vector = { name: p.vector.name, asc: p.vector.asc, desc: p.vector.desc, space: p.vector.space, glyphs: vg };
+    if (p.vector.pg) obj.vector.pixelGrid = Object.assign({}, p.vector.pg);
   }
   return pretty ? JSON.stringify(obj, null, 1) : JSON.stringify(obj);
 }
@@ -466,7 +467,13 @@ function parseVector(v, p) {
     }
     glyphs.set(id, Object.freeze({ adv, l: g.l === 1 || g.l === true, r: g.r === 1 || g.r === true, contours }));
   }
-  return Object.freeze({ name, asc, desc, space, glyphs });
+  // the grid of the pixel letters kept under the outlines (absent in older projects)
+  let pg = null;
+  const g0 = v.pixelGrid;
+  if (g0 && typeof g0 === 'object' && Number.isInteger(g0.cols) && Number.isInteger(g0.rows) && Number.isInteger(g0.baseline) &&
+    g0.cols >= MINC && g0.cols <= MAXC && g0.rows >= MINR && g0.rows <= MAXR && g0.baseline >= 1 && g0.baseline <= g0.rows)
+    pg = Object.freeze({ cols: g0.cols, rows: g0.rows, baseline: g0.baseline });
+  return Object.freeze(pg ? { name, asc, desc, space, glyphs, pg } : { name, asc, desc, space, glyphs });
 }
 function parseProject(text) {
   if (typeof text !== 'string') fail('File could not be read as text');

@@ -1124,8 +1124,10 @@ function applySource(auto) {
     };
     if (vec) {
       res = traceSourceFont(SRC.font, P, SRC.opt);
-      P.vector = res.vector; P.grid.rows = 20; P.grid.baseline = 15;
-      let mx = 0; for (const g of res.vector.glyphs.values()) mx = Math.max(mx, g.adv);
+      // the pixel letters stay in the project; keep the grid they were drawn for, so going back restores it
+      const pg = P.vector && P.vector.pg ? P.vector.pg : { cols: P.grid.cols, rows: P.grid.rows, baseline: P.grid.baseline };
+      P.vector = Object.freeze(Object.assign({}, res.vector, { pg })); P.grid.rows = 20; P.grid.baseline = 15;
+      let mx = 0; for (const g of P.vector.glyphs.values()) mx = Math.max(mx, g.adv);
       P.grid.cols = clamp(Math.ceil(mx / (UPM / 20)), MINC, MAXC);
       res.glyphs = new Map();
       dropLigs(id => { const g = res.vector.glyphs.get(id); return !!(g && g.contours.length); });
@@ -1298,7 +1300,7 @@ function bindEffects() {
   $('fx-bfit').addEventListener('change', e => setEffect('bfit', e.target.checked, e.target.checked ? 'Lines cover the full letter height' : 'Lines: set count and height yourself'));
   $('fx-exit').addEventListener('click', () => {
     if (!P.vector) return;
-    change(() => { P.vector = null; });
+    change(() => { const pg = P.vector.pg; P.vector = null; if (pg) P.grid = Object.assign({}, pg); });
     refreshEverything(); scheduleSave();
     toast('Back to pixel letters — undo returns to the outlines');
   });
