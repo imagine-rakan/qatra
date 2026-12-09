@@ -62,6 +62,19 @@
     <div class="side-body" id="side-body">
     <section data-tab="look" class="group">
       <h2 class="look-h">Look <span class="look-mode" id="look-mode"></span></h2>
+      <div class="seg wide look-switch" role="radiogroup" aria-label="Letter type">
+        <label><input type="radio" name="lookmode" value="pixel" checked><span>Pixel letters</span></label>
+        <label><input type="radio" name="lookmode" value="vector"><span>Smooth letters + effects</span></label>
+      </div>
+      <div id="fx-intro" class="fx-intro" hidden>
+        <div class="fx-demo"><figure><svg viewBox="0 0 64 64" aria-hidden="true"><defs><pattern id="fxd-st" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="currentColor"/></pattern></defs><text x="32" y="50" text-anchor="middle" font-family="Georgia,serif" font-size="50" font-weight="700" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round">A</text></svg><figcaption>Rounded</figcaption></figure><figure><svg viewBox="0 0 64 64" aria-hidden="true"><defs><pattern id="fxd-st" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="currentColor"/></pattern></defs><text x="32" y="50" text-anchor="middle" font-family="Georgia,serif" font-size="50" font-weight="700" fill="none" stroke="currentColor" stroke-width="2.4">A</text></svg><figcaption>Outline</figcaption></figure><figure><svg viewBox="0 0 64 64" aria-hidden="true"><defs><pattern id="fxd-st" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="currentColor"/></pattern></defs><text x="32" y="50" text-anchor="middle" font-family="Georgia,serif" font-size="50" font-weight="700" fill="url(#fxd-st)" stroke="currentColor" stroke-width="1.2">A</text></svg><figcaption>Stripes</figcaption></figure><figure><svg viewBox="0 0 64 64" aria-hidden="true"><defs><pattern id="fxd-st" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="currentColor"/></pattern></defs><text x="32" y="50" text-anchor="middle" font-family="Georgia,serif" font-size="50" font-weight="700" fill="var(--accent)" transform="translate(4 4)">A</text><text x="32" y="50" text-anchor="middle" font-family="Georgia,serif" font-size="50" font-weight="700" fill="currentColor">A</text></svg><figcaption>Shadow</figcaption></figure><figure><svg viewBox="0 0 64 64" aria-hidden="true"><defs><pattern id="fxd-st" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="currentColor"/></pattern></defs><g stroke="var(--accent)" stroke-width="2.4"><path d="M2 22h60M2 32h60M2 42h60"/></g><text x="32" y="50" text-anchor="middle" font-family="Georgia,serif" font-size="50" font-weight="700" fill="currentColor" stroke="var(--panel)" stroke-width="3" paint-order="stroke">A</text></svg><figcaption>Lines behind</figcaption></figure></div>
+        <p class="hint">Effects work on the smooth shapes of a ready font: rounded corners, outline, inline, stripes, shadows and lines behind the letters. Choose a font file and its letters appear here, ready to style.</p>
+        <div class="btns">
+          <button type="button" id="fx-pick" class="primary">Choose a font…</button>
+          <button type="button" id="fx-use" hidden></button>
+        </div>
+        <p class="hint">Use only fonts whose licence allows derivative works. Your pixel letters stay safe: undo or “Pixel letters” brings them back.</p>
+      </div>
       <div id="fx-panel" hidden>
         <p class="hint" id="fx-src"></p>
         <h3 class="sub">Corners</h3>

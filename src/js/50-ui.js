@@ -1185,7 +1185,7 @@ function bindSource() {
   const syncMode = () => { const v = SRC.opt.mode === 'vector'; $('src-pixel-opts').hidden = v; $('src-widen-row').hidden = v; };
   for (const r of document.querySelectorAll('input[name=srcmode]')) r.addEventListener('change', e => { SRC.opt.mode = e.target.value; SRC.last = null; syncMode(); });
   syncMode();
-  $('src-pick').addEventListener('click', () => $('src-file').click());
+  $('src-pick').addEventListener('click', () => { SRC.autoApply = false; $('src-file').click(); });
   $('src-qatra-open').addEventListener('click', async () => {
     const q = SRC.qatra; if (!q) return;
     $('src-qatra-open').disabled = true;
@@ -1213,6 +1213,9 @@ function bindSource() {
         try { SRC.font.ligatures = fontLigatures(await sfntTables(rd.result)); } catch (e) { SRC.font.ligatures = []; }
         $('src-name').textContent = 'Loaded: ' + f.name + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB). Adjust the options, then Apply.';
         $('src-opts').hidden = false; $('src-apply').disabled = false; $('src-report').textContent = '';
+        syncLookMode();
+        // picked from the Look tab: straight to outlines with effects
+        if (SRC.autoApply) { SRC.autoApply = false; $('src-apply').click(); }
         const buf = rd.result, info = await readQatraFont(buf);
         SRC.qatra = info ? { buf, info, file: f.name } : null;
         $('src-qatra').hidden = !info;
@@ -1221,6 +1224,7 @@ function bindSource() {
           : 'It was exported before fonts carried their project, so its pixels are read back from the letters and the closest style is picked.') + ' Apply below would trace it as a new font instead.';
       } catch (err) {
         $('src-name').textContent = SRC.font ? 'Loaded: ' + SRC.font.file : 'No font loaded.';
+        SRC.autoApply = false;
         toast('Font not loaded: ' + err.message, true);
       }
     };
@@ -1324,9 +1328,33 @@ function renderFxThumbs() {
   }
 }
 function scheduleFxThumbs() { clearTimeout(fxThumbTimer); fxThumbTimer = setTimeout(renderFxThumbs, 180); }
+/* the Look tab's switch: pixel letters, or a font's smooth outlines with effects.
+   Choosing effects without outlines yet opens a short intro with a one-step font picker. */
+let fxIntro = false;
+function syncLookMode() {
+  const on = !!P.vector; if (on) fxIntro = false;
+  const want = on || fxIntro ? 'vector' : 'pixel';
+  for (const r of document.querySelectorAll('input[name=lookmode]')) r.checked = r.value === want;
+  $('fx-intro').hidden = on || !fxIntro;
+  $('pixel-shape').hidden = on || fxIntro;
+  const use = $('fx-use'), f = SRC.font;
+  use.hidden = !f;
+  if (f) use.textContent = 'Use ' + f.file;
+}
+function bindLookMode() {
+  for (const r of document.querySelectorAll('input[name=lookmode]')) r.addEventListener('change', e => {
+    if (e.target.value === 'pixel') { fxIntro = false; if (P.vector) $('fx-exit').click(); }
+    else if (!P.vector) fxIntro = true;
+    syncLookMode();
+  });
+  const vectorMode = () => { const r = document.querySelector('input[name=srcmode][value=vector]'); if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } };
+  $('fx-pick').addEventListener('click', () => { vectorMode(); SRC.autoApply = true; $('src-file').click(); });
+  $('fx-use').addEventListener('click', () => { if (!SRC.font) return; vectorMode(); $('src-apply').click(); });
+}
 function syncEffects() {
   const on = !!P.vector, e = P.effects;
-  $('fx-panel').hidden = !on; $('pixel-shape').hidden = on; $('grid-sec').hidden = on;
+  $('fx-panel').hidden = !on; $('grid-sec').hidden = on;
+  syncLookMode();
   const gt = document.querySelector('.side-tabs [data-tab=grid]'); if (gt && gt.hidden !== on) { gt.hidden = on; if (on && currentTab() === 'grid') showTab('look'); }
   $('look-mode').textContent = on ? 'Outline effects' : 'Pixel styles';
   for (const id of ['t-mirror', 't-left', 't-right', 't-up', 't-down', 't-clear']) $(id).disabled = on;
@@ -1456,6 +1484,7 @@ function bindTabs() {
   try { pn = Object.assign(pn, JSON.parse(storageGet(PANEL_KEY) || '{}')); } catch (e) { /* default */ }
   setPanels(pn.left !== false, pn.pv !== false, true);
   $('tg-left').addEventListener('click', () => setPanels(!panels.left, panels.pv));
+  bindLookMode();
   bindZoom();
   $('tg-pv').addEventListener('click', () => setPanels(panels.left, !panels.pv));
   // phones: the preview stays pinned only while the settings are on screen

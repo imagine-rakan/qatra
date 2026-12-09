@@ -5,6 +5,7 @@
 
 const TIPS = {
   lang: 'Switch the interface between Arabic and English',
+  'fx-pick': 'Pick a TTF, OTF, WOFF or WOFF2 file; its letters become smooth outlines with effects',
   'keys-btn': 'Keyboard shortcuts',
   'tg-left': 'Show or hide the settings panel (more room for drawing)',
   'tg-pv': 'Show or hide the preview panel (more room for drawing)',
@@ -48,6 +49,8 @@ const TIPS = {
   't-clear': 'Erase the whole letter',
   'tool:draw': 'Draw: click or drag to fill cells (right-drag erases)',
   'tool:erase': 'Erase: click or drag to empty cells',
+  'look:pixel': 'Letters drawn in the pixel grid, with the pixel styles',
+  'look:vector': 'A ready font’s smooth letters with effects: corners, outline, stripes, shadows, lines',
   'style:pixel': 'Square pixels that melt together with liquid joins',
   'style:monoline': 'Round-ended strokes through the pixel centres',
   'style:hlines': 'Each row of pixels becomes a horizontal stripe',
@@ -61,6 +64,8 @@ const TIPS = {
 };
 /* the tooltip text of an element, set once as data-tip */
 function tipKey(el) {
+  const lm = el.querySelector && el.querySelector('input[name=lookmode]');
+  if (lm && el.tagName === 'LABEL') return 'look:' + lm.value;
   if (el.id && TIPS[el.id]) return el.id;
   if (el.dataset.tab && el.getAttribute('role') === 'tab') return 'tab:' + el.dataset.tab;
   if (el.dataset.style) return 'style:' + el.dataset.style;
