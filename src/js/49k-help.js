@@ -60,7 +60,16 @@ const TIPS = {
   'style:rings': 'A hollow ring in every cell',
   'style:diamonds': 'A diamond in every cell',
   'style:plus': 'A plus sign in every cell',
-  'style:cross': 'A cross in every cell'
+  'style:cross': 'A cross in every cell',
+  'style:squares': 'A square in every cell, with gaps between them',
+  'style:frames': 'A hollow square in every cell',
+  'style:stars': 'A five-pointed star in every cell',
+  'style:sparkles': 'A four-pointed sparkle in every cell',
+  'style:hexagons': 'A hexagon in every cell, like a honeycomb',
+  'style:triangles': 'A triangle in every cell',
+  'style:slashes': 'A diagonal bar in every cell',
+  'style:targets': 'A ring with a dot inside in every cell',
+  'style:leaves': 'A leaf shape from corner to corner in every cell'
 };
 /* the tooltip text of an element, set once as data-tip */
 function tipKey(el) {

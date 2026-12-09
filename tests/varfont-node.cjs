@@ -18,7 +18,8 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
     vf_over: p => { p.shape.roundness = 400; p.shape.join = 400; p.shape.gap = 80; p.shape.thickness = 120; p.shape.outline = true; return p; },
     vf_square: p => { p.shape.roundness = 0; p.shape.join = 0; p.shape.gap = 0; p.shape.thickness = 0; return p; },
   };
-  for (const st of ['monoline', 'hlines', 'vlines', 'dots', 'halftone', 'rings', 'diamonds', 'plus', 'cross'])
+  for (const st of ['monoline', 'hlines', 'vlines', 'dots', 'halftone', 'rings', 'diamonds', 'plus', 'cross',
+    'squares', 'frames', 'stars', 'sparkles', 'hexagons', 'triangles', 'slashes', 'targets', 'leaves'])
     variants['vf_' + st] = p => { p.shape.style = st; return p; };
   variants.vf_sep = p => { p.shape.liquid = false; return p; };
   variants.vf_sep_outline = p => { p.shape.liquid = false; p.shape.outline = true; p.shape.thickness = 12; p.shape.roundness = 50; return p; };

@@ -10,11 +10,11 @@
 const VEC_TRACE_EM = 500;   // canvas pixels per em when tracing a source font
 const VEC_FIELD_U = 4;      // font units per distance-field sample
 const VEC_JOIN_OVERLAP = 1; // joined shapes and background lines reach this far past the advance edge
-const EFFECT_FILLS = ['solid', 'outline', 'inline', 'stripes'];
-const EFFECT_SHADOWS = ['none', 'drop', 'extrude'];
-const EFFECT_BACKDROPS = ['none', 'lines'];
+const EFFECT_FILLS = ['solid', 'outline', 'inline', 'stripes', 'double', 'dots', 'diagonal', 'tiles'];
+const EFFECT_SHADOWS = ['none', 'drop', 'extrude', 'halo', 'hatch'];
+const EFFECT_BACKDROPS = ['none', 'lines', 'dots', 'tag'];
 const EFFECT_DEFAULTS = { round: 0, fill: 'solid', line: 40, space: 70, shadow: 'none', angle: 45, length: 80, sgap: 0,
-  backdrop: 'none', bcount: 5, bspace: 90, bwidth: 14, bstart: 20, bcut: true, bfit: true };
+  backdrop: 'none', bcount: 5, bspace: 90, bwidth: 14, bstart: 20, bcut: true, bfit: true, dsize: 26, dspace: 64, bpad: 40 };
 const EFFECT_LIMITS = {
   round: { min: 0, max: 200, slider: [0, 120], step: 1, unit: 'u', def: 0, label: 'Corner radius' },
   line: { min: 2, max: 300, slider: [4, 150], step: 1, unit: 'u', def: 40, label: 'Line width' },
@@ -24,7 +24,10 @@ const EFFECT_LIMITS = {
   bcount: { min: 1, max: 40, slider: [1, 12], step: 1, unit: '', def: 5, label: 'Number of lines' },
   bspace: { min: 4, max: 600, slider: [20, 220], step: 1, unit: 'u', def: 90, label: 'Line spacing' },
   bwidth: { min: 1, max: 200, slider: [2, 60], step: 1, unit: 'u', def: 14, label: 'Line thickness' },
-  bstart: { min: -800, max: 1500, slider: [-300, 800], step: 1, unit: 'u', def: 20, label: 'Lowest line height' }
+  bstart: { min: -800, max: 1500, slider: [-300, 800], step: 1, unit: 'u', def: 20, label: 'Lowest line height' },
+  dsize: { min: 4, max: 300, slider: [6, 120], step: 1, unit: 'u', def: 26, label: 'Dot size' },
+  dspace: { min: 10, max: 600, slider: [20, 240], step: 1, unit: 'u', def: 64, label: 'Dot spacing' },
+  bpad: { min: 0, max: 400, slider: [0, 200], step: 1, unit: 'u', def: 40, label: 'Tag margin' }
 };
 Object.assign(LIMITS, EFFECT_LIMITS);
 
@@ -299,7 +302,7 @@ function sweepMin(f, W, H, dx, dy, n) {
 }
 
 /* ---- effects ---- */
-function effectsKey(e) { return [e.round, e.fill, e.line, e.space, e.shadow, e.angle, e.length, e.sgap, e.backdrop, e.bcount, e.bspace, e.bwidth, e.bstart, e.bcut ? 1 : 0, e.bfit === false ? 0 : 1].join('|'); }
+function effectsKey(e) { return [e.round, e.fill, e.line, e.space, e.shadow, e.angle, e.length, e.sgap, e.backdrop, e.bcount, e.bspace, e.bwidth, e.bstart, e.bcut ? 1 : 0, e.bfit === false ? 0 : 1, e.dsize, e.dspace, e.bpad].join('|'); }
 /* lowest and highest ink over the whole alphabet (font units), for lines that cover every letter */
 const VEC_EXTENT = new WeakMap();
 function vectorExtent(v) {
@@ -330,7 +333,12 @@ function backdropLines(e, ext) {
   }
   return { start: e.bstart, n: Math.max(1, Math.round(e.bcount)), per: e.bspace };
 }
-function hasFieldEffect(e) { return e.fill !== 'solid' || (e.shadow !== 'none' && e.length > 0) || e.backdrop === 'lines'; }
+function hasFieldEffect(e) { return e.fill !== 'solid' || (e.shadow !== 'none' && e.length > 0) || e.backdrop !== 'none'; }
+/* the band behind the letters for dots and the tag: the line box, plus the tag margin */
+function backdropBand(e, ext) {
+  const top = ext ? ext.top : 750, bottom = ext ? ext.bottom : -250, pad = e.backdrop === 'tag' ? e.bpad : 0;
+  return { y0: bottom - pad, y1: top + pad };
+}
 function shadowVec(e) {
   if (e.shadow === 'none' || !(e.length > 0)) return [0, 0];
   const a = e.angle * Math.PI / 180; // 0 = right, 90 = down (screen)
@@ -340,9 +348,10 @@ function shadowVec(e) {
 function applyEffects(vg, e, ext) {
   const loops0 = vg.contours.map(c => { const L = []; for (let i = 0; i < c.length; i += 2) L.push([c[i], c[i + 1]]); return L; });
   const segs0 = loops0.map(L => e.round > 0 ? roundLoopSegs(L, e.round) : null);
-  const [sx, sy] = shadowVec(e);
+  const halo = e.shadow === 'halo' && e.length > 0 ? e.length : 0;
+  const [sx, sy] = halo ? [0, 0] : shadowVec(e);
   const ink = vg.contours.length > 0;
-  const padL = vg.l || !ink ? 0 : Math.max(0, -sx), padR = vg.r || !ink ? 0 : Math.max(0, sx);
+  const padL = vg.l || !ink ? 0 : Math.max(0, -sx, halo), padR = vg.r || !ink ? 0 : Math.max(0, sx, halo);
   const xmin = vg.l ? -VEC_JOIN_OVERLAP : null, xmax = vg.r ? vg.adv + VEC_JOIN_OVERLAP : null;
   if (!hasFieldEffect(e)) {
     // exact contours, cut at the joining edges
@@ -359,16 +368,18 @@ function applyEffects(vg, e, ext) {
     return { segs: out, adv: vg.adv, padL, padR };
   }
   const loops = loops0.map((L, i) => segs0[i] ? flattenSegs(segs0[i]) : L).filter(L => L.length >= 3);
-  const lines = e.backdrop === 'lines';
-  if (!loops.length && !lines) return { segs: [], adv: vg.adv, padL, padR };
+  const lines = e.backdrop === 'lines', back = e.backdrop !== 'none';
+  if (!loops.length && !back) return { segs: [], adv: vg.adv, padL, padR };
   const s = VEC_FIELD_U;
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
   for (const L of loops) for (const q of L) { if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; }
   // lines behind the letters run across the whole advance box
   const BL = backdropLines(e, ext);
   const lx0 = -padL - VEC_JOIN_OVERLAP, lx1 = vg.adv + padR + VEC_JOIN_OVERLAP, ly0 = BL.start - e.bwidth / 2, ly1 = BL.start + (BL.n - 1) * BL.per + e.bwidth / 2;
+  const BB = backdropBand(e, ext);
   if (lines) { bx0 = Math.min(bx0, lx0); bx1 = Math.max(bx1, lx1); by0 = Math.min(by0, ly0); by1 = Math.max(by1, ly1); }
-  const m = 3 * s;
+  else if (back) { bx0 = Math.min(bx0, lx0); bx1 = Math.max(bx1, lx1); by0 = Math.min(by0, BB.y0); by1 = Math.max(by1, BB.y1); }
+  const m = 3 * s + halo;
   bx0 = Math.min(bx0, bx0 + sx) - m; bx1 = Math.max(bx1, bx1 + sx) + m; by0 = Math.min(by0, by0 + sy) - m; by1 = Math.max(by1, by1 + sy) + m;
   const x0 = Math.floor(bx0 / s) * s, y0 = Math.floor(by0 / s) * s;
   const W = Math.ceil((bx1 - x0) / s) + 1, H = Math.ceil((by1 - y0) / s) + 1;
@@ -384,6 +395,21 @@ function applyEffects(vg, e, ext) {
       if (e.fill === 'outline') f = Math.max(v, -e.line - v);
       else if (e.fill === 'inline') f = Math.max(v, w2 - Math.abs(v + e.space));
       else if (e.fill === 'stripes') { const per = Math.max(e.space, e.line + 4), u = ((Y % per) + per) % per; f = Math.max(v, w2 - Math.abs(u - per / 2)); }
+      else if (e.fill === 'double') {
+        // an outer outline and a second one inside it, the spacing apart
+        const d = e.line + e.space + w2;
+        f = Math.min(Math.max(v, -e.line - v), Math.max(v, Math.abs(v + d) - w2));
+      } else if (e.fill === 'dots') {
+        // polka dots inside the letter, every other row shifted by half a step
+        const per = Math.max(e.space, e.line + 4), k = Math.floor(Y / per), sx2 = (k & 1) ? per / 2 : 0;
+        const u = (((X + sx2) % per) + per) % per - per / 2, q = Y - (k + 0.5) * per;
+        f = Math.max(v, Math.hypot(u, q) - w2);
+      } else if (e.fill === 'diagonal' || e.fill === 'tiles') {
+        const per = Math.max(e.space, e.line + 4), m1 = per / 2;
+        const u = ((((X + Y) * Math.SQRT1_2) % per) + per) % per;
+        f = Math.max(v, w2 - Math.abs(u - m1));
+        if (e.fill === 'tiles') { const t = ((((X - Y) * Math.SQRT1_2) % per) + per) % per; f = Math.max(f, w2 - Math.abs(t - m1)); }
+      }
       if (xmin != null) f = Math.max(f, xmin - X);
       if (xmax != null) f = Math.max(f, X - xmax);
       F[mm] = f;
@@ -403,7 +429,11 @@ function applyEffects(vg, e, ext) {
       }
     }
     let sh;
-    if (e.shadow === 'extrude') {
+    if (e.shadow === 'halo') {
+      // a band all round the letter, the shadow length wide, the gap away from it
+      sh = new Float64Array(N);
+      for (let mm = 0; mm < N; mm++) sh[mm] = src[mm] - e.length;
+    } else if (e.shadow === 'extrude') {
       const ux = Math.sign(Math.round(sx * 1e6)), uy = Math.sign(Math.round(sy * 1e6));
       const step = s * Math.hypot(ux, uy);
       sh = sweepMin(src, W, H, ux, uy, Math.max(1, Math.round(e.length / step)));
@@ -416,7 +446,35 @@ function applyEffects(vg, e, ext) {
         sh[mm] = (g(iu, jv) * (1 - a) + g(iu + 1, jv) * a) * (1 - b) + (g(iu, jv + 1) * (1 - a) + g(iu + 1, jv + 1) * a) * b;
       }
     }
+    if (e.shadow === 'hatch') {
+      // the drop shadow drawn as fine diagonal lines, against the letter's slant
+      const per = 26, hw = 6;
+      for (let j = 0, mm = 0; j < H; j++) for (let i = 0; i < W; i++, mm++) {
+        const X = x0 + i * s, Y = y0 + j * s, u = ((((X - Y) * Math.SQRT1_2) % per) + per) % per;
+        sh[mm] = Math.max(sh[mm], Math.abs(u - per / 2) - hw);
+      }
+    }
     for (let mm = 0; mm < N; mm++) F[mm] = Math.min(F[mm], Math.max(sh[mm], e.sgap - sd[mm]));
+  }
+  if (back && !lines) {
+    // dots: an even grid fitted to the advance width; tag: one solid band the letters sit in
+    const dots = e.backdrop === 'dots';
+    const per = Math.max(e.dspace, e.dsize + 2), nx = Math.max(1, Math.round(vg.adv / per)), px = vg.adv / nx, r = e.dsize / 2;
+    const ny = Math.max(1, Math.round((BB.y1 - BB.y0) / per)), py = (BB.y1 - BB.y0) / ny;
+    for (let j = 0, mm = 0; j < H; j++) {
+      const Y = y0 + j * s;
+      for (let i = 0; i < W; i++, mm++) {
+        const X = x0 + i * s;
+        let b;
+        if (dots) {
+          const ci = clamp(Math.floor(X / px), 0, nx - 1), cj = clamp(Math.floor((Y - BB.y0) / py), 0, ny - 1);
+          b = Math.hypot(X - (ci + 0.5) * px, Y - (BB.y0 + (cj + 0.5) * py)) - r;
+        } else b = Math.max(BB.y0 - Y, Y - BB.y1, lx0 - X, X - lx1);
+        // the tag is always cut: letters drawn on a solid tag would vanish into it
+        const f = F[mm];
+        F[mm] = e.bcut || !dots ? Math.max(Math.min(f, b), -Math.max(f, b)) : Math.min(f, b);
+      }
+    }
   }
   if (lines) {
     const w = e.bwidth / 2, per = BL.per, n = BL.n;

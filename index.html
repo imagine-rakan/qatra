@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vTJ4TWiVrIqgLS1Qb6e8ZJIT+wVmn7ydq7wYgSd/0KI='; style-src 'sha256-HjR0ygzClfkCip2pdCAsgPlFCuFfdEBmMeqtzA0ngqs='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GZOsf+SgEZ5ThgEyesVk2WgCVHe+v42ZmjO50e/WyjI='; style-src 'sha256-HjR0ygzClfkCip2pdCAsgPlFCuFfdEBmMeqtzA0ngqs='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Qatra — liquid pixel type designer</title>
 <meta name="description" content="Draw a pixel alphabet with Latin and Arabic letters (or convert any font), render it as liquid pixels, lines, dots, rings and more, and export SVG, OTF, WOFF and variable fonts. Runs entirely in your browser.">
@@ -428,12 +428,14 @@ kbd{font:600 10.5px/1 ui-monospace,Menlo,Consolas,monospace;padding:3px 5px;bord
           <div class="dirs" id="fx-dir" role="radiogroup" aria-label="Shadow direction"></div>
           <div id="fx-shadow-ctl"></div>
         </div>
-        <h3 class="sub">Lines behind letters</h3>
-        <div class="styles cards" id="fx-lines-cards" role="radiogroup" aria-label="Lines behind letters"></div>
+        <h3 class="sub">Behind the letters</h3>
+        <div class="styles cards" id="fx-lines-cards" role="radiogroup" aria-label="Behind the letters"></div>
+        <label class="switch" id="fx-bcut-row"><input type="checkbox" id="fx-bcut"><span>Cut through the letters</span></label>
         <div id="fx-lines-opts">
           <label class="switch"><input type="checkbox" id="fx-bfit"><span>Cover the full letter height</span></label>
           <div id="fx-lines-ctl"></div>
         </div>
+        <div id="fx-back-ctl"></div>
         <div class="btns"><button type="button" id="fx-exit">Back to pixel letters</button></div>
       </div>
       <div id="pixel-shape">
@@ -1523,11 +1525,21 @@ const STYLES = [
   { id: 'rings', name: 'Rings', controls: ['dot', 'weight'] },
   { id: 'diamonds', name: 'Diamonds', controls: ['dot'] },
   { id: 'plus', name: 'Plus', controls: ['dot', 'weight'] },
-  { id: 'cross', name: 'Cross', controls: ['dot', 'weight'] }
+  { id: 'cross', name: 'Cross', controls: ['dot', 'weight'] },
+  { id: 'squares', name: 'Squares', controls: ['dot'] },
+  { id: 'frames', name: 'Frames', title: 'Hollow squares', controls: ['dot', 'weight'] },
+  { id: 'stars', name: 'Stars', controls: ['dot', 'weight'] },
+  { id: 'sparkles', name: 'Sparkles', controls: ['dot', 'weight'] },
+  { id: 'hexagons', name: 'Hexagons', controls: ['dot'] },
+  { id: 'triangles', name: 'Triangles', controls: ['dot'] },
+  { id: 'slashes', name: 'Slashes', controls: ['dot', 'weight'] },
+  { id: 'targets', name: 'Targets', controls: ['dot', 'weight'] },
+  { id: 'leaves', name: 'Leaves', controls: ['dot', 'weight'] }
 ];
 const STYLE_BY_ID = new Map(STYLES.map(s => [s.id, s]));
 const LINE_STYLES = new Set(['monoline']);
-const DISCRETE_STYLES = new Set(['hlines', 'vlines', 'dots', 'halftone', 'rings', 'diamonds', 'plus', 'cross']);
+const DISCRETE_STYLES = new Set(['hlines', 'vlines', 'dots', 'halftone', 'rings', 'diamonds', 'plus', 'cross',
+  'squares', 'frames', 'stars', 'sparkles', 'hexagons', 'triangles', 'slashes', 'targets', 'leaves']);
 const KAPPA = 0.5522847498;
 
 function styleOf(shape) { return shape && STYLE_BY_ID.has(shape.style) ? shape.style : 'pixel'; }
@@ -1591,6 +1603,22 @@ function segPolyCW(cx, cy, pts) {
   s.push(['Z']);
   return s;
 }
+/* pts listed counter-clockwise (y-up), kept that way: a hole */
+function segPolyCCW(cx, cy, pts) {
+  const s = [['M', cx + pts[0][0], cy + pts[0][1]]];
+  for (let i = 1; i < pts.length; i++) s.push(['L', cx + pts[i][0], cy + pts[i][1]]);
+  s.push(['Z']);
+  return s;
+}
+/* a regular star or polygon: k points, radii alternating ro and ri (ri = ro for a polygon), counter-clockwise */
+function starPts(k, ro, ri, a0) {
+  const pts = [], n = ri === ro ? k : 2 * k;
+  for (let i = 0; i < n; i++) {
+    const t = a0 + i * 2 * Math.PI / n, r = ri === ro || i % 2 === 0 ? ro : ri;
+    pts.push([r * Math.cos(t), r * Math.sin(t)]);
+  }
+  return pts;
+}
 function styleElement(st, cx, cy, size, wt, n) {
   const a = size / 2;
   switch (st) {
@@ -1605,6 +1633,28 @@ function styleElement(st, cx, cy, size, wt, n) {
     case 'cross': {
       const d = 0.9 * wt * a, e = a - d; // weight = % of the element size
       return [segPolyCW(cx, cy, [[a, e], [a, a], [e, a], [0, d], [-e, a], [-a, a], [-a, e], [-d, 0], [-a, -e], [-a, -a], [-e, -a], [0, -d], [e, -a], [a, -a], [a, -e], [d, 0]])];
+    }
+    case 'squares': return [segPolyCW(cx, cy, [[-a, -a], [a, -a], [a, a], [-a, a]])];
+    case 'frames': { // weight = frame thickness as % of the half size; the hole never closes completely
+      const b = a * (1 - Math.min(Math.max(wt, 0.05), 0.95));
+      return [segPolyCW(cx, cy, [[-a, -a], [a, -a], [a, a], [-a, a]]), segPolyCCW(cx, cy, [[-b, b], [b, b], [b, -b], [-b, -b]].reverse())];
+    }
+    case 'stars': return [segPolyCW(cx, cy, starPts(5, a, a * (0.28 + 0.4 * wt), Math.PI / 2))];
+    case 'sparkles': return [segPolyCW(cx, cy, starPts(4, a, a * (0.12 + 0.4 * wt), Math.PI / 2))];
+    case 'hexagons': return [segPolyCW(cx, cy, starPts(6, a, a, Math.PI / 6))];
+    case 'triangles': return [segPolyCW(cx, cy, [[0, a], [-a, -a * 0.85], [a, -a * 0.85]])];
+    case 'slashes': { // a diagonal bar from the bottom-left to the top-right corner; weight = its width
+      const t = a * (0.25 + 1.1 * wt);
+      return [segPolyCW(cx, cy, [[-a, -a], [-a + t, -a], [a, a - t], [a, a], [a - t, a], [-a, -a + t]])];
+    }
+    case 'targets': { // ring plus centre dot; weight = ring width
+      const w = Math.max(0.08, Math.min(wt, 0.9)) * a * 0.5;
+      return [segCircle(cx, cy, a), segCircle(cx, cy, a - w, true), segCircle(cx, cy, Math.max(0.05 * a, a - 2.2 * w) * 0.55)];
+    }
+    case 'leaves': { // a leaf from corner to corner; weight = how full it is
+      const c = -0.6 + 1.2 * Math.min(Math.max(wt, 0), 1);
+      return [[['M', cx - a, cy - a], ['C', cx - a, cy + c * a, cx - c * a, cy + a, cx + a, cy + a],
+        ['C', cx + a, cy - c * a, cx + c * a, cy - a, cx - a, cy - a], ['Z']]];
     }
   }
   return [];
@@ -3426,11 +3476,11 @@ const EFFECTS = {
 const VEC_TRACE_EM = 500;   // canvas pixels per em when tracing a source font
 const VEC_FIELD_U = 4;      // font units per distance-field sample
 const VEC_JOIN_OVERLAP = 1; // joined shapes and background lines reach this far past the advance edge
-const EFFECT_FILLS = ['solid', 'outline', 'inline', 'stripes'];
-const EFFECT_SHADOWS = ['none', 'drop', 'extrude'];
-const EFFECT_BACKDROPS = ['none', 'lines'];
+const EFFECT_FILLS = ['solid', 'outline', 'inline', 'stripes', 'double', 'dots', 'diagonal', 'tiles'];
+const EFFECT_SHADOWS = ['none', 'drop', 'extrude', 'halo', 'hatch'];
+const EFFECT_BACKDROPS = ['none', 'lines', 'dots', 'tag'];
 const EFFECT_DEFAULTS = { round: 0, fill: 'solid', line: 40, space: 70, shadow: 'none', angle: 45, length: 80, sgap: 0,
-  backdrop: 'none', bcount: 5, bspace: 90, bwidth: 14, bstart: 20, bcut: true, bfit: true };
+  backdrop: 'none', bcount: 5, bspace: 90, bwidth: 14, bstart: 20, bcut: true, bfit: true, dsize: 26, dspace: 64, bpad: 40 };
 const EFFECT_LIMITS = {
   round: { min: 0, max: 200, slider: [0, 120], step: 1, unit: 'u', def: 0, label: 'Corner radius' },
   line: { min: 2, max: 300, slider: [4, 150], step: 1, unit: 'u', def: 40, label: 'Line width' },
@@ -3440,7 +3490,10 @@ const EFFECT_LIMITS = {
   bcount: { min: 1, max: 40, slider: [1, 12], step: 1, unit: '', def: 5, label: 'Number of lines' },
   bspace: { min: 4, max: 600, slider: [20, 220], step: 1, unit: 'u', def: 90, label: 'Line spacing' },
   bwidth: { min: 1, max: 200, slider: [2, 60], step: 1, unit: 'u', def: 14, label: 'Line thickness' },
-  bstart: { min: -800, max: 1500, slider: [-300, 800], step: 1, unit: 'u', def: 20, label: 'Lowest line height' }
+  bstart: { min: -800, max: 1500, slider: [-300, 800], step: 1, unit: 'u', def: 20, label: 'Lowest line height' },
+  dsize: { min: 4, max: 300, slider: [6, 120], step: 1, unit: 'u', def: 26, label: 'Dot size' },
+  dspace: { min: 10, max: 600, slider: [20, 240], step: 1, unit: 'u', def: 64, label: 'Dot spacing' },
+  bpad: { min: 0, max: 400, slider: [0, 200], step: 1, unit: 'u', def: 40, label: 'Tag margin' }
 };
 Object.assign(LIMITS, EFFECT_LIMITS);
 
@@ -3715,7 +3768,7 @@ function sweepMin(f, W, H, dx, dy, n) {
 }
 
 /* ---- effects ---- */
-function effectsKey(e) { return [e.round, e.fill, e.line, e.space, e.shadow, e.angle, e.length, e.sgap, e.backdrop, e.bcount, e.bspace, e.bwidth, e.bstart, e.bcut ? 1 : 0, e.bfit === false ? 0 : 1].join('|'); }
+function effectsKey(e) { return [e.round, e.fill, e.line, e.space, e.shadow, e.angle, e.length, e.sgap, e.backdrop, e.bcount, e.bspace, e.bwidth, e.bstart, e.bcut ? 1 : 0, e.bfit === false ? 0 : 1, e.dsize, e.dspace, e.bpad].join('|'); }
 /* lowest and highest ink over the whole alphabet (font units), for lines that cover every letter */
 const VEC_EXTENT = new WeakMap();
 function vectorExtent(v) {
@@ -3746,7 +3799,12 @@ function backdropLines(e, ext) {
   }
   return { start: e.bstart, n: Math.max(1, Math.round(e.bcount)), per: e.bspace };
 }
-function hasFieldEffect(e) { return e.fill !== 'solid' || (e.shadow !== 'none' && e.length > 0) || e.backdrop === 'lines'; }
+function hasFieldEffect(e) { return e.fill !== 'solid' || (e.shadow !== 'none' && e.length > 0) || e.backdrop !== 'none'; }
+/* the band behind the letters for dots and the tag: the line box, plus the tag margin */
+function backdropBand(e, ext) {
+  const top = ext ? ext.top : 750, bottom = ext ? ext.bottom : -250, pad = e.backdrop === 'tag' ? e.bpad : 0;
+  return { y0: bottom - pad, y1: top + pad };
+}
 function shadowVec(e) {
   if (e.shadow === 'none' || !(e.length > 0)) return [0, 0];
   const a = e.angle * Math.PI / 180; // 0 = right, 90 = down (screen)
@@ -3756,9 +3814,10 @@ function shadowVec(e) {
 function applyEffects(vg, e, ext) {
   const loops0 = vg.contours.map(c => { const L = []; for (let i = 0; i < c.length; i += 2) L.push([c[i], c[i + 1]]); return L; });
   const segs0 = loops0.map(L => e.round > 0 ? roundLoopSegs(L, e.round) : null);
-  const [sx, sy] = shadowVec(e);
+  const halo = e.shadow === 'halo' && e.length > 0 ? e.length : 0;
+  const [sx, sy] = halo ? [0, 0] : shadowVec(e);
   const ink = vg.contours.length > 0;
-  const padL = vg.l || !ink ? 0 : Math.max(0, -sx), padR = vg.r || !ink ? 0 : Math.max(0, sx);
+  const padL = vg.l || !ink ? 0 : Math.max(0, -sx, halo), padR = vg.r || !ink ? 0 : Math.max(0, sx, halo);
   const xmin = vg.l ? -VEC_JOIN_OVERLAP : null, xmax = vg.r ? vg.adv + VEC_JOIN_OVERLAP : null;
   if (!hasFieldEffect(e)) {
     // exact contours, cut at the joining edges
@@ -3775,16 +3834,18 @@ function applyEffects(vg, e, ext) {
     return { segs: out, adv: vg.adv, padL, padR };
   }
   const loops = loops0.map((L, i) => segs0[i] ? flattenSegs(segs0[i]) : L).filter(L => L.length >= 3);
-  const lines = e.backdrop === 'lines';
-  if (!loops.length && !lines) return { segs: [], adv: vg.adv, padL, padR };
+  const lines = e.backdrop === 'lines', back = e.backdrop !== 'none';
+  if (!loops.length && !back) return { segs: [], adv: vg.adv, padL, padR };
   const s = VEC_FIELD_U;
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
   for (const L of loops) for (const q of L) { if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; }
   // lines behind the letters run across the whole advance box
   const BL = backdropLines(e, ext);
   const lx0 = -padL - VEC_JOIN_OVERLAP, lx1 = vg.adv + padR + VEC_JOIN_OVERLAP, ly0 = BL.start - e.bwidth / 2, ly1 = BL.start + (BL.n - 1) * BL.per + e.bwidth / 2;
+  const BB = backdropBand(e, ext);
   if (lines) { bx0 = Math.min(bx0, lx0); bx1 = Math.max(bx1, lx1); by0 = Math.min(by0, ly0); by1 = Math.max(by1, ly1); }
-  const m = 3 * s;
+  else if (back) { bx0 = Math.min(bx0, lx0); bx1 = Math.max(bx1, lx1); by0 = Math.min(by0, BB.y0); by1 = Math.max(by1, BB.y1); }
+  const m = 3 * s + halo;
   bx0 = Math.min(bx0, bx0 + sx) - m; bx1 = Math.max(bx1, bx1 + sx) + m; by0 = Math.min(by0, by0 + sy) - m; by1 = Math.max(by1, by1 + sy) + m;
   const x0 = Math.floor(bx0 / s) * s, y0 = Math.floor(by0 / s) * s;
   const W = Math.ceil((bx1 - x0) / s) + 1, H = Math.ceil((by1 - y0) / s) + 1;
@@ -3800,6 +3861,21 @@ function applyEffects(vg, e, ext) {
       if (e.fill === 'outline') f = Math.max(v, -e.line - v);
       else if (e.fill === 'inline') f = Math.max(v, w2 - Math.abs(v + e.space));
       else if (e.fill === 'stripes') { const per = Math.max(e.space, e.line + 4), u = ((Y % per) + per) % per; f = Math.max(v, w2 - Math.abs(u - per / 2)); }
+      else if (e.fill === 'double') {
+        // an outer outline and a second one inside it, the spacing apart
+        const d = e.line + e.space + w2;
+        f = Math.min(Math.max(v, -e.line - v), Math.max(v, Math.abs(v + d) - w2));
+      } else if (e.fill === 'dots') {
+        // polka dots inside the letter, every other row shifted by half a step
+        const per = Math.max(e.space, e.line + 4), k = Math.floor(Y / per), sx2 = (k & 1) ? per / 2 : 0;
+        const u = (((X + sx2) % per) + per) % per - per / 2, q = Y - (k + 0.5) * per;
+        f = Math.max(v, Math.hypot(u, q) - w2);
+      } else if (e.fill === 'diagonal' || e.fill === 'tiles') {
+        const per = Math.max(e.space, e.line + 4), m1 = per / 2;
+        const u = ((((X + Y) * Math.SQRT1_2) % per) + per) % per;
+        f = Math.max(v, w2 - Math.abs(u - m1));
+        if (e.fill === 'tiles') { const t = ((((X - Y) * Math.SQRT1_2) % per) + per) % per; f = Math.max(f, w2 - Math.abs(t - m1)); }
+      }
       if (xmin != null) f = Math.max(f, xmin - X);
       if (xmax != null) f = Math.max(f, X - xmax);
       F[mm] = f;
@@ -3819,7 +3895,11 @@ function applyEffects(vg, e, ext) {
       }
     }
     let sh;
-    if (e.shadow === 'extrude') {
+    if (e.shadow === 'halo') {
+      // a band all round the letter, the shadow length wide, the gap away from it
+      sh = new Float64Array(N);
+      for (let mm = 0; mm < N; mm++) sh[mm] = src[mm] - e.length;
+    } else if (e.shadow === 'extrude') {
       const ux = Math.sign(Math.round(sx * 1e6)), uy = Math.sign(Math.round(sy * 1e6));
       const step = s * Math.hypot(ux, uy);
       sh = sweepMin(src, W, H, ux, uy, Math.max(1, Math.round(e.length / step)));
@@ -3832,7 +3912,35 @@ function applyEffects(vg, e, ext) {
         sh[mm] = (g(iu, jv) * (1 - a) + g(iu + 1, jv) * a) * (1 - b) + (g(iu, jv + 1) * (1 - a) + g(iu + 1, jv + 1) * a) * b;
       }
     }
+    if (e.shadow === 'hatch') {
+      // the drop shadow drawn as fine diagonal lines, against the letter's slant
+      const per = 26, hw = 6;
+      for (let j = 0, mm = 0; j < H; j++) for (let i = 0; i < W; i++, mm++) {
+        const X = x0 + i * s, Y = y0 + j * s, u = ((((X - Y) * Math.SQRT1_2) % per) + per) % per;
+        sh[mm] = Math.max(sh[mm], Math.abs(u - per / 2) - hw);
+      }
+    }
     for (let mm = 0; mm < N; mm++) F[mm] = Math.min(F[mm], Math.max(sh[mm], e.sgap - sd[mm]));
+  }
+  if (back && !lines) {
+    // dots: an even grid fitted to the advance width; tag: one solid band the letters sit in
+    const dots = e.backdrop === 'dots';
+    const per = Math.max(e.dspace, e.dsize + 2), nx = Math.max(1, Math.round(vg.adv / per)), px = vg.adv / nx, r = e.dsize / 2;
+    const ny = Math.max(1, Math.round((BB.y1 - BB.y0) / per)), py = (BB.y1 - BB.y0) / ny;
+    for (let j = 0, mm = 0; j < H; j++) {
+      const Y = y0 + j * s;
+      for (let i = 0; i < W; i++, mm++) {
+        const X = x0 + i * s;
+        let b;
+        if (dots) {
+          const ci = clamp(Math.floor(X / px), 0, nx - 1), cj = clamp(Math.floor((Y - BB.y0) / py), 0, ny - 1);
+          b = Math.hypot(X - (ci + 0.5) * px, Y - (BB.y0 + (cj + 0.5) * py)) - r;
+        } else b = Math.max(BB.y0 - Y, Y - BB.y1, lx0 - X, X - lx1);
+        // the tag is always cut: letters drawn on a solid tag would vanish into it
+        const f = F[mm];
+        F[mm] = e.bcut || !dots ? Math.max(Math.min(f, b), -Math.max(f, b)) : Math.min(f, b);
+      }
+    }
   }
   if (lines) {
     const w = e.bwidth / 2, per = BL.per, n = BL.n;
@@ -4455,7 +4563,7 @@ const I18N_AR = {
   // look
   'Pixel styles': 'أنماط البكسل', 'Outline effects': 'تأثيرات الحواف', 'Pixel style': 'نمط البكسل', 'Style': 'النمط',
   'Corners': 'الزوايا', 'Corners:': 'الزوايا:', 'Sharp': 'حادة', 'Rounded': 'مستديرة', 'Corner radius': 'نصف قطر الزاوية',
-  'Fill': 'التعبئة', 'Fill:': 'التعبئة:', 'Solid': 'مصمت', 'Outline': 'إطار', 'Inline': 'خط داخلي', 'Stripes': 'خطوط مائلة',
+  'Fill': 'التعبئة', 'Fill:': 'التعبئة:', 'Solid': 'مصمت', 'Outline': 'إطار', 'Inline': 'خط داخلي', 'Stripes': 'خطوط أفقية',
   'Line width': 'عرض الخط', 'Spacing': 'التباعد', 'Shadow': 'الظل', 'Shadow:': 'الظل:', 'None': 'بدون', 'Drop': 'ظل ساقط',
   'Shadow: 3D': 'الظل: مجسّم', '3D': 'مجسّم', 'Shadow direction': 'اتجاه الظل', 'Shadow length': 'طول الظل', 'Shadow gap': 'فجوة الظل',
   'Lines behind letters': 'خطوط خلف الحروف', 'Lines:': 'الخطوط:', 'Lines': 'خطوط', 'Off': 'إيقاف', 'Cut through': 'تقطع الحروف', 'Behind': 'خلف الحروف',
@@ -4539,6 +4647,7 @@ const I18N_AR = {
   'geometry warning': 'تحذير هندسي', 'initial': 'أول الكلمة', 'medial': 'وسط الكلمة', 'final': 'آخر الكلمة', 'isolated': 'منفرد',
   'joins left': 'يتصل يساراً', 'joins right': 'يتصل يميناً', 'joins both sides': 'يتصل من الجهتين',
   'drawing is off in outline mode (Back to pixel letters turns it on)': 'الرسم متوقف في وضع الحواف (العودة إلى حروف البكسل تعيده)',
+  'drawing is off for smooth letters (choose “Pixel letters” in Look to draw)': 'الرسم متوقف مع الحروف الناعمة (اختر «حروف بكسلية» في تبويب الشكل لترسم)',
   'Glyph cleared — undo is available': 'مُسح الحرف — يمكنك التراجع', 'Cannot shift: the glyph touches the edge': 'لا يمكن الإزاحة: الحرف يلامس الحافة',
   'Cannot move further: the pixels reached the edge of the grid': 'لا يمكن التحريك أكثر: البكسلات وصلت إلى حافة الشبكة',
   // alphabet
@@ -4566,7 +4675,24 @@ const I18N_AR = {
   'Font conversion failed': 'فشل تحويل الخط', 'Could not open the project inside the font': 'تعذّر فتح المشروع المحفوظ داخل الخط',
   'Could not rebuild the font': 'تعذّرت إعادة بناء الخط', 'Font not loaded: file could not be read': 'لم يُحمَّل الخط: تعذّرت قراءة الملف',
   // tooltips
-  'Keyboard shortcuts': 'اختصارات لوحة المفاتيح', 'Letter type': 'نوع الحروف', 'Pixel letters': 'حروف بكسلية',
+  'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',
+  // new pixel styles
+  'Squares': 'مربعات', 'Frames': 'إطارات', 'Hollow squares': 'مربعات مفرغة', 'Stars': 'نجوم', 'Sparkles': 'بريق',
+  'Hexagons': 'سداسيات', 'Triangles': 'مثلثات', 'Slashes': 'شرطات مائلة', 'Targets': 'أهداف', 'Leaves': 'أوراق',
+  'A square in every cell, with gaps between them': 'مربع في كل خانة، بينها فراغات',
+  'A hollow square in every cell': 'مربع مفرغ في كل خانة',
+  'A five-pointed star in every cell': 'نجمة خماسية في كل خانة',
+  'A four-pointed sparkle in every cell': 'بريق رباعي الأطراف في كل خانة',
+  'A hexagon in every cell, like a honeycomb': 'سداسي في كل خانة، كخلية النحل',
+  'A triangle in every cell': 'مثلث في كل خانة',
+  'A diagonal bar in every cell': 'شرطة مائلة في كل خانة',
+  'A ring with a dot inside in every cell': 'حلقة في داخلها نقطة في كل خانة',
+  'A leaf shape from corner to corner in every cell': 'شكل ورقة من زاوية إلى زاوية في كل خانة',
+  // new outline effects
+  'Double': 'إطار مزدوج', 'Diagonal': 'خطوط مائلة', 'Tiles': 'بلاطات', 'Halo': 'هالة', 'Hatched': 'ظل مخطط',
+  'Nothing': 'لا شيء', 'Tag': 'لافتة', 'Behind the letters': 'خلف الحروف', 'Cut through the letters': 'تقطع الحروف',
+  'Dot size': 'حجم النقطة', 'Dot spacing': 'تباعد النقاط', 'Tag margin': 'هامش اللافتة', 'Halo width': 'عرض الهالة',
+  'The background cuts through the letters': 'الخلفية تقطع الحروف', 'The background sits behind the letters': 'الخلفية خلف الحروف', 'Letter type': 'نوع الحروف', 'Pixel letters': 'حروف بكسلية',
   'Smooth letters + effects': 'حروف ناعمة + تأثيرات', 'Choose a font…': 'اختر خطاً…',
   'Lines behind': 'خطوط خلفية',
   'Effects work on the smooth shapes of a ready font: rounded corners, outline, inline, stripes, shadows and lines behind the letters. Choose a font file and its letters appear here, ready to style.': 'تعمل التأثيرات على الأشكال الناعمة لخط جاهز: زوايا مستديرة، وإطار، وخط داخلي، وخطوط مائلة، وظلال، وخطوط خلف الحروف. اختر ملف خط فتظهر حروفه هنا جاهزة للتنسيق.',
@@ -4704,8 +4830,8 @@ const I18N_RULES = [
   [/^Font applied: (\d+) glyphs converted$/, m => 'طُبّق الخط: حُوّل ' + m[1] + ' حرفاً'],
   [/^Outlines ready: (\d+) glyphs$/, m => 'الحواف جاهزة: ' + m[1] + ' حرفاً'],
   [/^Outlines from (.+?)\. Effects stack and apply to every letter and to the exported fonts\. Sizes are in font units \(1000 u = one em\)\.$/, m => 'الحواف من ' + m[1] + '. التأثيرات تتراكب وتُطبَّق على كل الحروف وعلى الخطوط المصدّرة. الأحجام بوحدات الخط (1000 وحدة = em واحد).'],
-  [/^Outline from (.+)$/, m => 'الحواف من ' + m[1]],
-  [/^Not in (.+)$/, m => 'غير موجود في ' + m[1]],
+  [/^Outline from ([^·]+)$/, m => 'الحواف من ' + m[1]],
+  [/^Not in ([^·]+)$/, m => 'غير موجود في ' + m[1]],
   [/^“(.+)” was not made with Qatra\. To redraw it, use “Use a font” in the left panel\.$/, m => '«' + m[1] + '» لم يُصنع في قطرة. لإعادة رسمه استخدم تبويب «خط جاهز».'],
   [/^(OTF font|WOFF font|Variable TTF|Variable WOFF|SVG glyph|SVG alphabet|SVG specimen) exported$/, (m, t) => 'صُدّر ' + t(m[1])],
   [/^File: (.+) \((\d+) (B|KB)\)$/, m => 'الملف: ' + m[1] + ' (' + m[2] + (m[3] === 'KB' ? ' كيلوبايت' : ' بايت') + ')'],
@@ -4794,7 +4920,16 @@ const TIPS = {
   'style:rings': 'A hollow ring in every cell',
   'style:diamonds': 'A diamond in every cell',
   'style:plus': 'A plus sign in every cell',
-  'style:cross': 'A cross in every cell'
+  'style:cross': 'A cross in every cell',
+  'style:squares': 'A square in every cell, with gaps between them',
+  'style:frames': 'A hollow square in every cell',
+  'style:stars': 'A five-pointed star in every cell',
+  'style:sparkles': 'A four-pointed sparkle in every cell',
+  'style:hexagons': 'A hexagon in every cell, like a honeycomb',
+  'style:triangles': 'A triangle in every cell',
+  'style:slashes': 'A diagonal bar in every cell',
+  'style:targets': 'A ring with a dot inside in every cell',
+  'style:leaves': 'A leaf shape from corner to corner in every cell'
 };
 /* the tooltip text of an element, set once as data-tip */
 function tipKey(el) {
@@ -5473,7 +5608,7 @@ function renderVectorEditor() {
   parts.push(sel);
   if (join.l && join.r) parts.push('joins both sides'); else if (join.l) parts.push('joins left'); else if (join.r) parts.push('joins right');
   $('ed-meta').textContent = parts.join(' · ');
-  $('ed-status').textContent = (isDesigned(P, sel) ? 'Outline from ' + P.vector.name : 'Not in ' + P.vector.name) + ' · drawing is off in outline mode (Back to pixel letters turns it on)';
+  $('ed-status').textContent = (isDesigned(P, sel) ? 'Outline from ' + P.vector.name : 'Not in ' + P.vector.name) + ' · drawing is off for smooth letters (choose “Pixel letters” in Look to draw)';
 }
 function renderEditor() {
   if (P.vector) return renderVectorEditor();
@@ -6276,15 +6411,22 @@ const FX_GROUPS = [
     { id: 'solid', label: 'Solid', fx: () => ({ fill: 'solid' }) },
     { id: 'outline', label: 'Outline', fx: () => ({ fill: 'outline' }) },
     { id: 'inline', label: 'Inline', fx: () => ({ fill: 'inline' }) },
-    { id: 'stripes', label: 'Stripes', fx: () => ({ fill: 'stripes' }) }] },
+    { id: 'stripes', label: 'Stripes', fx: () => ({ fill: 'stripes' }) },
+    { id: 'double', label: 'Double', fx: () => ({ fill: 'double' }) },
+    { id: 'dots', label: 'Dots', fx: () => ({ fill: 'dots' }) },
+    { id: 'diagonal', label: 'Diagonal', fx: () => ({ fill: 'diagonal' }) },
+    { id: 'tiles', label: 'Tiles', fx: () => ({ fill: 'tiles' }) }] },
   { host: 'fx-shadow-cards', name: 'Shadow', cur: e => e.shadow, cards: [
     { id: 'none', label: 'None', fx: () => ({ shadow: 'none' }) },
     { id: 'drop', label: 'Drop', fx: e => ({ shadow: 'drop', length: e.length || 80 }) },
-    { id: 'extrude', label: '3D', fx: e => ({ shadow: 'extrude', length: e.length || 80 }) }] },
-  { host: 'fx-lines-cards', name: 'Lines', cur: e => e.backdrop !== 'lines' ? 'off' : e.bcut ? 'cut' : 'behind', cards: [
-    { id: 'off', label: 'Off', fx: () => ({ backdrop: 'none' }) },
-    { id: 'cut', label: 'Cut through', fx: () => ({ backdrop: 'lines', bcut: true }) },
-    { id: 'behind', label: 'Behind', fx: () => ({ backdrop: 'lines', bcut: false }) }] }
+    { id: 'extrude', label: '3D', fx: e => ({ shadow: 'extrude', length: e.length || 80 }) },
+    { id: 'halo', label: 'Halo', fx: e => ({ shadow: 'halo', length: Math.min(e.length || 30, 40), sgap: e.sgap || 14 }) },
+    { id: 'hatch', label: 'Hatched', fx: e => ({ shadow: 'hatch', length: e.length || 80 }) }] },
+  { host: 'fx-lines-cards', name: 'Behind the letters', cur: e => e.backdrop, cards: [
+    { id: 'none', label: 'Nothing', fx: () => ({ backdrop: 'none' }) },
+    { id: 'lines', label: 'Lines', fx: () => ({ backdrop: 'lines' }) },
+    { id: 'dots', label: 'Dots', fx: () => ({ backdrop: 'dots' }) },
+    { id: 'tag', label: 'Tag', fx: () => ({ backdrop: 'tag' }) }] }
 ];
 function setEffect(k, v, msg) {
   if (P.effects[k] === v) return;
@@ -6313,6 +6455,8 @@ function bindEffects() {
   fx('line', 'fx-fill-ctl'); fx('space', 'fx-fill-ctl');
   fx('length', 'fx-shadow-ctl'); fx('sgap', 'fx-shadow-ctl');
   for (const k of ['bcount', 'bspace', 'bwidth', 'bstart']) fx(k, 'fx-lines-ctl');
+  for (const k of ['dsize', 'dspace', 'bpad']) fx(k, 'fx-back-ctl');
+  $('fx-bcut').addEventListener('change', e => setEffect('bcut', e.target.checked, e.target.checked ? 'The background cuts through the letters' : 'The background sits behind the letters'));
   for (const g of FX_GROUPS) {
     const host = $(g.host);
     for (const c of g.cards) {
@@ -6409,7 +6553,13 @@ function syncEffects() {
   ctlWraps.line.hidden = e.fill === 'solid';
   ctlWraps.space.hidden = e.fill === 'solid' || e.fill === 'outline';
   $('fx-shadow-opts').hidden = e.shadow === 'none';
+  $('fx-dir').hidden = e.shadow === 'halo';
+  ctlWraps.length.querySelector('label').textContent = e.shadow === 'halo' ? 'Halo width' : 'Shadow length';
   $('fx-lines-opts').hidden = e.backdrop !== 'lines';
+  $('fx-bcut-row').hidden = e.backdrop !== 'lines' && e.backdrop !== 'dots';
+  $('fx-bcut').checked = !!e.bcut;
+  ctlWraps.dsize.hidden = ctlWraps.dspace.hidden = e.backdrop !== 'dots';
+  ctlWraps.bpad.hidden = e.backdrop !== 'tag';
   $('fx-bfit').checked = e.bfit !== false;
   ctlWraps.bcount.hidden = ctlWraps.bstart.hidden = e.bfit !== false;
   scheduleFxThumbs();

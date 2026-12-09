@@ -441,7 +441,7 @@ function renderVectorEditor() {
   parts.push(sel);
   if (join.l && join.r) parts.push('joins both sides'); else if (join.l) parts.push('joins left'); else if (join.r) parts.push('joins right');
   $('ed-meta').textContent = parts.join(' · ');
-  $('ed-status').textContent = (isDesigned(P, sel) ? 'Outline from ' + P.vector.name : 'Not in ' + P.vector.name) + ' · drawing is off in outline mode (Back to pixel letters turns it on)';
+  $('ed-status').textContent = (isDesigned(P, sel) ? 'Outline from ' + P.vector.name : 'Not in ' + P.vector.name) + ' · drawing is off for smooth letters (choose “Pixel letters” in Look to draw)';
 }
 function renderEditor() {
   if (P.vector) return renderVectorEditor();
@@ -1244,15 +1244,22 @@ const FX_GROUPS = [
     { id: 'solid', label: 'Solid', fx: () => ({ fill: 'solid' }) },
     { id: 'outline', label: 'Outline', fx: () => ({ fill: 'outline' }) },
     { id: 'inline', label: 'Inline', fx: () => ({ fill: 'inline' }) },
-    { id: 'stripes', label: 'Stripes', fx: () => ({ fill: 'stripes' }) }] },
+    { id: 'stripes', label: 'Stripes', fx: () => ({ fill: 'stripes' }) },
+    { id: 'double', label: 'Double', fx: () => ({ fill: 'double' }) },
+    { id: 'dots', label: 'Dots', fx: () => ({ fill: 'dots' }) },
+    { id: 'diagonal', label: 'Diagonal', fx: () => ({ fill: 'diagonal' }) },
+    { id: 'tiles', label: 'Tiles', fx: () => ({ fill: 'tiles' }) }] },
   { host: 'fx-shadow-cards', name: 'Shadow', cur: e => e.shadow, cards: [
     { id: 'none', label: 'None', fx: () => ({ shadow: 'none' }) },
     { id: 'drop', label: 'Drop', fx: e => ({ shadow: 'drop', length: e.length || 80 }) },
-    { id: 'extrude', label: '3D', fx: e => ({ shadow: 'extrude', length: e.length || 80 }) }] },
-  { host: 'fx-lines-cards', name: 'Lines', cur: e => e.backdrop !== 'lines' ? 'off' : e.bcut ? 'cut' : 'behind', cards: [
-    { id: 'off', label: 'Off', fx: () => ({ backdrop: 'none' }) },
-    { id: 'cut', label: 'Cut through', fx: () => ({ backdrop: 'lines', bcut: true }) },
-    { id: 'behind', label: 'Behind', fx: () => ({ backdrop: 'lines', bcut: false }) }] }
+    { id: 'extrude', label: '3D', fx: e => ({ shadow: 'extrude', length: e.length || 80 }) },
+    { id: 'halo', label: 'Halo', fx: e => ({ shadow: 'halo', length: Math.min(e.length || 30, 40), sgap: e.sgap || 14 }) },
+    { id: 'hatch', label: 'Hatched', fx: e => ({ shadow: 'hatch', length: e.length || 80 }) }] },
+  { host: 'fx-lines-cards', name: 'Behind the letters', cur: e => e.backdrop, cards: [
+    { id: 'none', label: 'Nothing', fx: () => ({ backdrop: 'none' }) },
+    { id: 'lines', label: 'Lines', fx: () => ({ backdrop: 'lines' }) },
+    { id: 'dots', label: 'Dots', fx: () => ({ backdrop: 'dots' }) },
+    { id: 'tag', label: 'Tag', fx: () => ({ backdrop: 'tag' }) }] }
 ];
 function setEffect(k, v, msg) {
   if (P.effects[k] === v) return;
@@ -1281,6 +1288,8 @@ function bindEffects() {
   fx('line', 'fx-fill-ctl'); fx('space', 'fx-fill-ctl');
   fx('length', 'fx-shadow-ctl'); fx('sgap', 'fx-shadow-ctl');
   for (const k of ['bcount', 'bspace', 'bwidth', 'bstart']) fx(k, 'fx-lines-ctl');
+  for (const k of ['dsize', 'dspace', 'bpad']) fx(k, 'fx-back-ctl');
+  $('fx-bcut').addEventListener('change', e => setEffect('bcut', e.target.checked, e.target.checked ? 'The background cuts through the letters' : 'The background sits behind the letters'));
   for (const g of FX_GROUPS) {
     const host = $(g.host);
     for (const c of g.cards) {
@@ -1377,7 +1386,13 @@ function syncEffects() {
   ctlWraps.line.hidden = e.fill === 'solid';
   ctlWraps.space.hidden = e.fill === 'solid' || e.fill === 'outline';
   $('fx-shadow-opts').hidden = e.shadow === 'none';
+  $('fx-dir').hidden = e.shadow === 'halo';
+  ctlWraps.length.querySelector('label').textContent = e.shadow === 'halo' ? 'Halo width' : 'Shadow length';
   $('fx-lines-opts').hidden = e.backdrop !== 'lines';
+  $('fx-bcut-row').hidden = e.backdrop !== 'lines' && e.backdrop !== 'dots';
+  $('fx-bcut').checked = !!e.bcut;
+  ctlWraps.dsize.hidden = ctlWraps.dspace.hidden = e.backdrop !== 'dots';
+  ctlWraps.bpad.hidden = e.backdrop !== 'tag';
   $('fx-bfit').checked = e.bfit !== false;
   ctlWraps.bcount.hidden = ctlWraps.bstart.hidden = e.bfit !== false;
   scheduleFxThumbs();

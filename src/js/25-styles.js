@@ -19,11 +19,21 @@ const STYLES = [
   { id: 'rings', name: 'Rings', controls: ['dot', 'weight'] },
   { id: 'diamonds', name: 'Diamonds', controls: ['dot'] },
   { id: 'plus', name: 'Plus', controls: ['dot', 'weight'] },
-  { id: 'cross', name: 'Cross', controls: ['dot', 'weight'] }
+  { id: 'cross', name: 'Cross', controls: ['dot', 'weight'] },
+  { id: 'squares', name: 'Squares', controls: ['dot'] },
+  { id: 'frames', name: 'Frames', title: 'Hollow squares', controls: ['dot', 'weight'] },
+  { id: 'stars', name: 'Stars', controls: ['dot', 'weight'] },
+  { id: 'sparkles', name: 'Sparkles', controls: ['dot', 'weight'] },
+  { id: 'hexagons', name: 'Hexagons', controls: ['dot'] },
+  { id: 'triangles', name: 'Triangles', controls: ['dot'] },
+  { id: 'slashes', name: 'Slashes', controls: ['dot', 'weight'] },
+  { id: 'targets', name: 'Targets', controls: ['dot', 'weight'] },
+  { id: 'leaves', name: 'Leaves', controls: ['dot', 'weight'] }
 ];
 const STYLE_BY_ID = new Map(STYLES.map(s => [s.id, s]));
 const LINE_STYLES = new Set(['monoline']);
-const DISCRETE_STYLES = new Set(['hlines', 'vlines', 'dots', 'halftone', 'rings', 'diamonds', 'plus', 'cross']);
+const DISCRETE_STYLES = new Set(['hlines', 'vlines', 'dots', 'halftone', 'rings', 'diamonds', 'plus', 'cross',
+  'squares', 'frames', 'stars', 'sparkles', 'hexagons', 'triangles', 'slashes', 'targets', 'leaves']);
 const KAPPA = 0.5522847498;
 
 function styleOf(shape) { return shape && STYLE_BY_ID.has(shape.style) ? shape.style : 'pixel'; }
@@ -87,6 +97,22 @@ function segPolyCW(cx, cy, pts) {
   s.push(['Z']);
   return s;
 }
+/* pts listed counter-clockwise (y-up), kept that way: a hole */
+function segPolyCCW(cx, cy, pts) {
+  const s = [['M', cx + pts[0][0], cy + pts[0][1]]];
+  for (let i = 1; i < pts.length; i++) s.push(['L', cx + pts[i][0], cy + pts[i][1]]);
+  s.push(['Z']);
+  return s;
+}
+/* a regular star or polygon: k points, radii alternating ro and ri (ri = ro for a polygon), counter-clockwise */
+function starPts(k, ro, ri, a0) {
+  const pts = [], n = ri === ro ? k : 2 * k;
+  for (let i = 0; i < n; i++) {
+    const t = a0 + i * 2 * Math.PI / n, r = ri === ro || i % 2 === 0 ? ro : ri;
+    pts.push([r * Math.cos(t), r * Math.sin(t)]);
+  }
+  return pts;
+}
 function styleElement(st, cx, cy, size, wt, n) {
   const a = size / 2;
   switch (st) {
@@ -101,6 +127,28 @@ function styleElement(st, cx, cy, size, wt, n) {
     case 'cross': {
       const d = 0.9 * wt * a, e = a - d; // weight = % of the element size
       return [segPolyCW(cx, cy, [[a, e], [a, a], [e, a], [0, d], [-e, a], [-a, a], [-a, e], [-d, 0], [-a, -e], [-a, -a], [-e, -a], [0, -d], [e, -a], [a, -a], [a, -e], [d, 0]])];
+    }
+    case 'squares': return [segPolyCW(cx, cy, [[-a, -a], [a, -a], [a, a], [-a, a]])];
+    case 'frames': { // weight = frame thickness as % of the half size; the hole never closes completely
+      const b = a * (1 - Math.min(Math.max(wt, 0.05), 0.95));
+      return [segPolyCW(cx, cy, [[-a, -a], [a, -a], [a, a], [-a, a]]), segPolyCCW(cx, cy, [[-b, b], [b, b], [b, -b], [-b, -b]].reverse())];
+    }
+    case 'stars': return [segPolyCW(cx, cy, starPts(5, a, a * (0.28 + 0.4 * wt), Math.PI / 2))];
+    case 'sparkles': return [segPolyCW(cx, cy, starPts(4, a, a * (0.12 + 0.4 * wt), Math.PI / 2))];
+    case 'hexagons': return [segPolyCW(cx, cy, starPts(6, a, a, Math.PI / 6))];
+    case 'triangles': return [segPolyCW(cx, cy, [[0, a], [-a, -a * 0.85], [a, -a * 0.85]])];
+    case 'slashes': { // a diagonal bar from the bottom-left to the top-right corner; weight = its width
+      const t = a * (0.25 + 1.1 * wt);
+      return [segPolyCW(cx, cy, [[-a, -a], [-a + t, -a], [a, a - t], [a, a], [a - t, a], [-a, -a + t]])];
+    }
+    case 'targets': { // ring plus centre dot; weight = ring width
+      const w = Math.max(0.08, Math.min(wt, 0.9)) * a * 0.5;
+      return [segCircle(cx, cy, a), segCircle(cx, cy, a - w, true), segCircle(cx, cy, Math.max(0.05 * a, a - 2.2 * w) * 0.55)];
+    }
+    case 'leaves': { // a leaf from corner to corner; weight = how full it is
+      const c = -0.6 + 1.2 * Math.min(Math.max(wt, 0), 1);
+      return [[['M', cx - a, cy - a], ['C', cx - a, cy + c * a, cx - c * a, cy + a, cx + a, cy + a],
+        ['C', cx + a, cy - c * a, cx + c * a, cy - a, cx - a, cy - a], ['Z']]];
     }
   }
   return [];
