@@ -5,6 +5,8 @@
 
 const TIPS = {
   lang: 'Switch the interface between Arabic and English',
+  'tg-left': 'Show or hide the settings panel (more room for drawing)',
+  'tg-pv': 'Show or hide the preview panel (more room for drawing)',
   undo: 'Undo the last change (Ctrl+Z)',
   redo: 'Redo what you undid (Ctrl+Shift+Z)',
   theme: 'Switch between the light and dark theme',

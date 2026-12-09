@@ -1345,7 +1345,16 @@ function syncEffects() {
 }
 
 /* ---------- settings tabs ---------- */
-const TAB_KEY = 'qatra.tab';
+const TAB_KEY = 'qatra.tab', PANEL_KEY = 'qatra.panels';
+const panels = { left: true, pv: true };
+function setPanels(left, pv, quiet) {
+  panels.left = !!left; panels.pv = !!pv;
+  const w = document.querySelector('.work');
+  w.classList.toggle('no-left', !panels.left); w.classList.toggle('no-pv', !panels.pv);
+  $('tg-left').setAttribute('aria-pressed', String(panels.left)); $('tg-pv').setAttribute('aria-pressed', String(panels.pv));
+  if (!quiet) storageSet(PANEL_KEY, JSON.stringify(panels));
+  if (panels.pv) schedulePreview();
+}
 function showTab(name) {
   const tabs = [...document.querySelectorAll('.side-tabs [role=tab]')].filter(b => !b.hidden);
   if (!tabs.some(b => b.dataset.tab === name)) name = tabs[0].dataset.tab;
@@ -1369,6 +1378,12 @@ function bindTabs() {
     });
   }
   showTab(storageGet(TAB_KEY) || 'look');
+  // the settings and preview panels can be hidden to give the drawing grid more room
+  let pn = { left: true, pv: true };
+  try { pn = Object.assign(pn, JSON.parse(storageGet(PANEL_KEY) || '{}')); } catch (e) { /* default */ }
+  setPanels(pn.left !== false, pn.pv !== false, true);
+  $('tg-left').addEventListener('click', () => setPanels(!panels.left, panels.pv));
+  $('tg-pv').addEventListener('click', () => setPanels(panels.left, !panels.pv));
   // phones: the preview stays pinned only while the settings are on screen
   if (typeof IntersectionObserver === 'function')
     new IntersectionObserver(es => { for (const e of es) document.querySelector('.work').classList.toggle('pv-pin', e.isIntersecting); }, { rootMargin: '-40% 0px 0px 0px' }).observe(document.querySelector('.left'));

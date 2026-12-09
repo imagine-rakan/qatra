@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bslf9m6uxtTebNw2BrABsaYzgwlgyJAsDw82khuAquk='; style-src 'sha256-isdhMG0s4Qyyf/RhRiyaBqQMy/qXmtWCSYWXWueYAW8='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7Vdcc7WeOgSVuyWXuqBC0KGbR6jXhrAZEDq5kk0CSMI='; style-src 'sha256-WjAHy+BIKGgAJpPWjry4cUfDmkodsfSnUjLigr9Xa7E='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Qatra — liquid pixel type designer</title>
 <meta name="description" content="Draw a pixel alphabet with Latin and Arabic letters (or convert any font), render it as liquid pixels, lines, dots, rings and more, and export SVG, OTF, WOFF and variable fonts. Runs entirely in your browser.">
@@ -215,7 +215,6 @@ input[aria-invalid=true]{border-color:var(--danger)}
 
 @media (max-width:1280px){
   .work{grid-template-columns:minmax(280px,310px) minmax(0,1fr) minmax(300px,36%)}
-  .workspace{grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
 }
 /* tablets: settings beside the preview, so effects can be watched while they change; the
    editor and the alphabet side by side below */
@@ -319,6 +318,24 @@ h3.sub{font-size:12px;color:var(--muted);font-weight:650;margin:16px 0 8px}
 .rep-chars{color:var(--muted);font-size:13px;word-break:break-all}
 .rep-btns{justify-content:flex-end;margin-top:14px}
 .side-tabs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* hiding the side panels: the editor takes the room, with the alphabet beside it */
+.panel-tg svg{fill:none;stroke:currentColor;stroke-width:1.8}
+.panel-tg .fillbar{fill:currentColor;stroke:none;opacity:0}
+.panel-tg[aria-pressed=true] .fillbar{opacity:.45}
+.panel-tg[aria-pressed=false]{color:var(--muted)}
+.work.no-left>.left,.work.no-pv>.preview{display:none !important}
+.work.no-left{grid-template-columns:minmax(0,1fr) minmax(340px,34%)}
+.work.no-pv{grid-template-columns:minmax(290px,330px) minmax(0,1fr)}
+.work.no-left.no-pv{grid-template-columns:minmax(0,1fr)}
+@media (min-width:1021px){
+  .workspace{grid-template-rows:minmax(0,2.6fr) minmax(170px,1fr)}
+  .work.no-left .workspace,.work.no-pv .workspace{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(250px,330px)}
+}
+@media (max-width:1020px) and (min-width:761px){
+  .work.no-left{grid-template-columns:minmax(0,1fr);grid-template-areas:"pv" "ws"}
+  .work.no-pv{grid-template-columns:minmax(0,1fr);grid-template-areas:"side" "ws"}
+  .work.no-left.no-pv{grid-template-areas:"ws";grid-template-rows:auto}
+}
 </style>
 </head>
 <body>
@@ -329,6 +346,9 @@ h3.sub{font-size:12px;color:var(--muted);font-weight:650;margin:16px 0 8px}
   </div>
   <div class="top-actions">
     <button type="button" class="lang-btn" id="lang" lang="ar" title="Interface language">العربية</button>
+    <span class="top-sep" aria-hidden="true"></span>
+    <button type="button" class="icon-btn panel-tg" id="tg-left" aria-label="Settings panel" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path class="fillbar" d="M3.8 5h4.4v14H3.8z"/></svg></button>
+    <button type="button" class="icon-btn panel-tg" id="tg-pv" aria-label="Preview panel" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/><path class="fillbar" d="M15.8 5h4.4v14h-4.4z"/></svg></button>
     <span class="top-sep" aria-hidden="true"></span>
     <button type="button" class="icon-btn" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button type="button" class="icon-btn" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
@@ -4487,6 +4507,9 @@ const I18N_AR = {
   'Font conversion failed': 'فشل تحويل الخط', 'Could not open the project inside the font': 'تعذّر فتح المشروع المحفوظ داخل الخط',
   'Could not rebuild the font': 'تعذّرت إعادة بناء الخط', 'Font not loaded: file could not be read': 'لم يُحمَّل الخط: تعذّرت قراءة الملف',
   // tooltips
+  'Settings panel': 'لوحة الإعدادات', 'Preview panel': 'لوحة المعاينة',
+  'Show or hide the settings panel (more room for drawing)': 'إظهار لوحة الإعدادات أو إخفاؤها (مساحة أكبر للرسم)',
+  'Show or hide the preview panel (more room for drawing)': 'إظهار لوحة المعاينة أو إخفاؤها (مساحة أكبر للرسم)',
   'Switch the interface between Arabic and English': 'بدّل لغة الواجهة بين العربية والإنجليزية',
   'Undo the last change (Ctrl+Z)': 'تراجع عن آخر تغيير (Ctrl+Z)', 'Redo what you undid (Ctrl+Shift+Z)': 'أعد ما تراجعت عنه (Ctrl+Shift+Z)',
   'Switch between the light and dark theme': 'بدّل بين المظهر الفاتح والداكن',
@@ -4634,6 +4657,8 @@ const I18N_LATE = [
 
 const TIPS = {
   lang: 'Switch the interface between Arabic and English',
+  'tg-left': 'Show or hide the settings panel (more room for drawing)',
+  'tg-pv': 'Show or hide the preview panel (more room for drawing)',
   undo: 'Undo the last change (Ctrl+Z)',
   redo: 'Redo what you undid (Ctrl+Shift+Z)',
   theme: 'Switch between the light and dark theme',
@@ -6185,7 +6210,16 @@ function syncEffects() {
 }
 
 /* ---------- settings tabs ---------- */
-const TAB_KEY = 'qatra.tab';
+const TAB_KEY = 'qatra.tab', PANEL_KEY = 'qatra.panels';
+const panels = { left: true, pv: true };
+function setPanels(left, pv, quiet) {
+  panels.left = !!left; panels.pv = !!pv;
+  const w = document.querySelector('.work');
+  w.classList.toggle('no-left', !panels.left); w.classList.toggle('no-pv', !panels.pv);
+  $('tg-left').setAttribute('aria-pressed', String(panels.left)); $('tg-pv').setAttribute('aria-pressed', String(panels.pv));
+  if (!quiet) storageSet(PANEL_KEY, JSON.stringify(panels));
+  if (panels.pv) schedulePreview();
+}
 function showTab(name) {
   const tabs = [...document.querySelectorAll('.side-tabs [role=tab]')].filter(b => !b.hidden);
   if (!tabs.some(b => b.dataset.tab === name)) name = tabs[0].dataset.tab;
@@ -6209,6 +6243,12 @@ function bindTabs() {
     });
   }
   showTab(storageGet(TAB_KEY) || 'look');
+  // the settings and preview panels can be hidden to give the drawing grid more room
+  let pn = { left: true, pv: true };
+  try { pn = Object.assign(pn, JSON.parse(storageGet(PANEL_KEY) || '{}')); } catch (e) { /* default */ }
+  setPanels(pn.left !== false, pn.pv !== false, true);
+  $('tg-left').addEventListener('click', () => setPanels(!panels.left, panels.pv));
+  $('tg-pv').addEventListener('click', () => setPanels(panels.left, !panels.pv));
   // phones: the preview stays pinned only while the settings are on screen
   if (typeof IntersectionObserver === 'function')
     new IntersectionObserver(es => { for (const e of es) document.querySelector('.work').classList.toggle('pv-pin', e.isIntersecting); }, { rootMargin: '-40% 0px 0px 0px' }).observe(document.querySelector('.left'));

@@ -129,6 +129,9 @@ const I18N_AR = {
   'Font conversion failed': 'فشل تحويل الخط', 'Could not open the project inside the font': 'تعذّر فتح المشروع المحفوظ داخل الخط',
   'Could not rebuild the font': 'تعذّرت إعادة بناء الخط', 'Font not loaded: file could not be read': 'لم يُحمَّل الخط: تعذّرت قراءة الملف',
   // tooltips
+  'Settings panel': 'لوحة الإعدادات', 'Preview panel': 'لوحة المعاينة',
+  'Show or hide the settings panel (more room for drawing)': 'إظهار لوحة الإعدادات أو إخفاؤها (مساحة أكبر للرسم)',
+  'Show or hide the preview panel (more room for drawing)': 'إظهار لوحة المعاينة أو إخفاؤها (مساحة أكبر للرسم)',
   'Switch the interface between Arabic and English': 'بدّل لغة الواجهة بين العربية والإنجليزية',
   'Undo the last change (Ctrl+Z)': 'تراجع عن آخر تغيير (Ctrl+Z)', 'Redo what you undid (Ctrl+Shift+Z)': 'أعد ما تراجعت عنه (Ctrl+Shift+Z)',
   'Switch between the light and dark theme': 'بدّل بين المظهر الفاتح والداكن',

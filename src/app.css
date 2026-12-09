@@ -185,7 +185,6 @@ input[aria-invalid=true]{border-color:var(--danger)}
 
 @media (max-width:1280px){
   .work{grid-template-columns:minmax(280px,310px) minmax(0,1fr) minmax(300px,36%)}
-  .workspace{grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
 }
 /* tablets: settings beside the preview, so effects can be watched while they change; the
    editor and the alphabet side by side below */
@@ -289,3 +288,21 @@ h3.sub{font-size:12px;color:var(--muted);font-weight:650;margin:16px 0 8px}
 .rep-chars{color:var(--muted);font-size:13px;word-break:break-all}
 .rep-btns{justify-content:flex-end;margin-top:14px}
 .side-tabs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* hiding the side panels: the editor takes the room, with the alphabet beside it */
+.panel-tg svg{fill:none;stroke:currentColor;stroke-width:1.8}
+.panel-tg .fillbar{fill:currentColor;stroke:none;opacity:0}
+.panel-tg[aria-pressed=true] .fillbar{opacity:.45}
+.panel-tg[aria-pressed=false]{color:var(--muted)}
+.work.no-left>.left,.work.no-pv>.preview{display:none !important}
+.work.no-left{grid-template-columns:minmax(0,1fr) minmax(340px,34%)}
+.work.no-pv{grid-template-columns:minmax(290px,330px) minmax(0,1fr)}
+.work.no-left.no-pv{grid-template-columns:minmax(0,1fr)}
+@media (min-width:1021px){
+  .workspace{grid-template-rows:minmax(0,2.6fr) minmax(170px,1fr)}
+  .work.no-left .workspace,.work.no-pv .workspace{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(250px,330px)}
+}
+@media (max-width:1020px) and (min-width:761px){
+  .work.no-left{grid-template-columns:minmax(0,1fr);grid-template-areas:"pv" "ws"}
+  .work.no-pv{grid-template-columns:minmax(0,1fr);grid-template-areas:"side" "ws"}
+  .work.no-left.no-pv{grid-template-areas:"ws";grid-template-rows:auto}
+}
