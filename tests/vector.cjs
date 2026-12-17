@@ -3,7 +3,7 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 let code = '';
 for (const f of ['00-core.js', '10-glyphs.js', '20-geometry.js', '25-styles.js', '30-model.js', '40-font.js', '45-varfont.js', '48-vector.js'])
   code += fs.readFileSync(path.join(__dirname, '../src/js', f), 'utf8') + '\n';
-code += 'globalThis.A={newProject,glyphOutline,serializeProject,parseProject,buildOTF,buildWOFF,applyEffects,EFFECT_DEFAULTS,isDesigned,lineBox,buildVariableTTF};';
+code += 'globalThis.A={newProject,glyphOutline,serializeProject,parseProject,buildOTF,buildWOFF,applyEffects,EFFECT_DEFAULTS,isDesigned,lineBox,buildVariableTTF,EFFECT_FILLS,EFFECT_SHADOWS,EFFECT_BACKDROPS,glyphSvg,specimenSvg,SVG_CELL};';
 vm.runInThisContext(code);
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
@@ -95,5 +95,144 @@ for (const bad of [{ effects: { bfit: 3 } }, { nameTag: 'yes' }, { effects: { fi
   ok(A.buildOTF(p).info.family === 'Qatra Liquid Outline 3D Lines', 'outline family: ' + A.buildOTF(p).info.family);
 }
 try { A.buildVariableTTF(p); ok(false, 'variable font built in outline mode'); } catch (e) { ok(/pixel styles only/.test(e.message), 'variable font refused'); }
+// pixel strips: the lattice of pixels inside the square (~ 40² of every 70² cell), the shapes differ, the gradient shrinks pixels
+{
+  const strip = A.applyEffects(box, E({ fill: 'strip' }));
+  const a0 = area(strip);
+  ok(a0 > 0.2 * 160000 && a0 < 0.45 * 160000, 'strip pixels fill about a third of the square: ' + a0.toFixed(0));
+  const circ = area(A.applyEffects(box, E({ fill: 'strip', pshape: 'circle' })));
+  ok(Math.abs(circ - a0) > 1000 && circ < a0, 'circles are smaller than squares: ' + circ.toFixed(0) + ' vs ' + a0.toFixed(0));
+  const grad = area(A.applyEffects(box, E({ fill: 'strip', pgrad: true, gmin: 20 })));
+  ok(grad > 0 && grad < a0, 'gradient makes the pixels smaller on average: ' + grad.toFixed(0) + ' vs ' + a0.toFixed(0));
+  const g0 = JSON.stringify(A.applyEffects(box, E({ fill: 'strip', pgrad: true, gangle: 0 })).segs);
+  const g90 = JSON.stringify(A.applyEffects(box, E({ fill: 'strip', pgrad: true, gangle: 90 })).segs);
+  ok(g0 !== g90, 'gradient angle changes the pixel sizes');
+  const rot = area(A.applyEffects(box, E({ fill: 'strip', pangle: 45 })));
+  ok(rot > 0.2 * 160000 && rot < 0.45 * 160000, 'turned lattice keeps about the same ink: ' + rot.toFixed(0));
+  const sp = A.parseProject(A.serializeProject(Object.assign(A.newProject(false), { effects: E({ fill: 'strip', pshape: 'plus', pgrad: true, psize: 60, pangle: -30 }) }))).project;
+  ok(sp.effects.pshape === 'plus' && sp.effects.pgrad === true && sp.effects.psize === 60 && sp.effects.pangle === -30, 'pixel settings survive save/load');
+  for (const bad of [{ effects: { pshape: 'hex' } }, { effects: { pgrad: 1 } }, { effects: { pangle: 200 } }]) {
+    const o = JSON.parse(A.serializeProject(A.newProject(false))); Object.assign(o, bad);
+    try { A.parseProject(JSON.stringify(o)); ok(false, 'accepted ' + JSON.stringify(bad)); } catch (e) { /* refused */ }
+  }
+}
+// tapered stripes: flat matches the plain stripes; a tapered profile carries less ink than flat; double cone is thinnest at both ends
+{
+  const st = area(A.applyEffects(box, E({ fill: 'stripes' })));
+  const tf = area(A.applyEffects(box, E({ fill: 'taper', tprof: 'flat' })));
+  near(tf, st, Math.abs(st) * 0.01 + 50, 'flat taper equals stripes');
+  const tc = area(A.applyEffects(box, E({ fill: 'taper', tprof: 'conic' })));
+  ok(tc < tf * 0.8 && tc > 0, 'conic carries less ink than flat: ' + tc.toFixed(0) + ' vs ' + tf.toFixed(0));
+  const td = area(A.applyEffects(box, E({ fill: 'taper', tprof: 'double' })));
+  ok(td < tf && td > 0, 'double cone is thinner than flat: ' + td.toFixed(0));
+  for (const k of ['capsule', 'oval', 'reverse', 'bulge', 'pinch', 'wave', 'beaded', 'stepped', 'organic']) {
+    const a = area(A.applyEffects(box, E({ fill: 'taper', tprof: k })));
+    ok(a > 0 && a <= tf + 1, 'profile ' + k + ' gives ink within flat: ' + a.toFixed(0));
+  }
+  const o = JSON.parse(A.serializeProject(A.newProject(false))); o.effects = { fill: 'taper', tprof: 'zigzag' };
+  try { A.parseProject(JSON.stringify(o)); ok(false, 'accepted an unknown stripe profile'); } catch (e) { /* refused */ }
+}
+// every pixel type in the dropdown draws ink inside the square and is accepted when a project is loaded
+{
+  const types = ['square', 'circle', 'diamond', 'plus', 'capsule', 'oval', 'conic', 'reverse', 'bulge', 'pinch', 'double', 'wave', 'beaded', 'stepped', 'organic'];
+  const sq0 = area(A.applyEffects(box, E({ fill: 'strip', pshape: 'square' })));
+  for (const t of types) {
+    const a = area(A.applyEffects(box, E({ fill: 'strip', pshape: t })));
+    ok(a > 0.05 * 160000 && a < 0.6 * 160000, 'pixel type ' + t + ' draws ink: ' + a.toFixed(0));
+    const o = JSON.parse(A.serializeProject(A.newProject(false))); o.effects = { fill: 'strip', pshape: t };
+    try { A.parseProject(JSON.stringify(o)); } catch (e) { ok(false, 'pixel type ' + t + ' refused: ' + e.message); }
+  }
+  ok(sq0 > 0, 'square still draws');
+}
+// measured behaviour of the newer effects: widths, reach, joins, names and pages
+{
+  const polys = r => r.segs.map(c => c.filter(q => q[0] !== 'Z').map(q => [q[1], q[2]]));
+  const cutX = (r, x) => { // heights where the contours cross a vertical line
+    const ys = [];
+    for (const p of polys(r)) for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; if ((a[0] < x) !== (b[0] < x)) ys.push(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); }
+    return ys.sort((a, b) => a - b);
+  };
+  const thick = (r, x) => { const y = cutX(r, x), w = []; for (let i = 0; i + 1 < y.length; i += 2) w.push(y[i + 1] - y[i]); return w.sort((a, b) => a - b)[w.length >> 1] || 0; };
+  const xs = r => polys(r).flat().map(q => q[0]);
+  // speed lines thin steadily with distance, at the same rate on every letter
+  const fade = A.applyEffects(box, E({ shadow: 'fade', angle: 0, length: 200, sfade: 90 }));
+  const w = [550, 600, 650, 690].map(x => thick(fade, x));
+  ok(w[0] > w[1] + 5 && w[1] > w[2] + 5 && w[2] > w[3] + 5 && w[3] > 0, 'speed lines thin with distance: ' + w.map(v => v.toFixed(0)));
+  ok(JSON.stringify(fade.segs) === JSON.stringify(A.applyEffects(box, E({ shadow: 'fade', angle: 0, length: 200, sfade: 90, space: 200, line: 9 })).segs), 'the fill sliders leave the shadow alone');
+  // dither: every pixel away from the edge is a whole cell
+  const cells = polys(A.applyEffects(box, E({ fill: 'dither', space: 400, dcell: 14 }))).map(p => { let a = 0; p.forEach((q, i) => { const n = p[(i + 1) % p.length]; a += q[0] * n[1] - n[0] * q[1]; }); return Math.abs(a / 2); });
+  ok(cells.length > 50 && cells.every(a => Math.abs(a - 196) < 12), 'dither pixels are all 14 × 14: ' + Math.min(...cells).toFixed(0) + '…' + Math.max(...cells).toFixed(0));
+  // dashes stay inside the letter, and take shadows and backgrounds
+  const dash = A.applyEffects(box, E({ fill: 'dashed' }));
+  ok(Math.min(...xs(dash)) > 99 && Math.max(...xs(dash)) < 501, 'dashes stay inside the letter');
+  ok(area(A.applyEffects(box, E({ fill: 'dashed', shadow: 'drop' }))) > area(dash) * 1.5, 'dashes take a shadow');
+  ok(area(A.applyEffects(box, E({ fill: 'dashed', backdrop: 'dots' }))) > area(dash) * 1.5, 'dashes take a background');
+  // contour lines all have the line width, the edge line too
+  const topo = A.applyEffects({ adv: 900, l: false, r: false, contours: [sq(0, 0, 800, 800)] }, E({ fill: 'topo', line: 20, space: 80 }));
+  const ty = cutX(topo, 401); near(ty[1] - ty[0], 20, 1, 'contour line along the edge'); near(ty[3] - ty[2], 20, 1, 'second contour line'); near(ty[2] - ty[0], 80, 1, 'contour spacing');
+  // the advance makes room for everything that reaches past the letter
+  for (const o of [{ fill: 'echo', line: 200 }, { fill: 'wavy' }, { fill: 'glitch' }, { fill: 'glitch', shadow: 'drop', angle: 0 }, { fill: 'wavy', shadow: 'halo', length: 30 }, { fill: 'echo', ecount: 8, space: 60 }]) {
+    const r = A.applyEffects(box, E(o)), X = xs(r);
+    ok(Math.min(...X) >= 100 - r.padL - 3 && Math.max(...X) <= 500 + r.padR + 3, 'padding holds ' + JSON.stringify(o) + ': ' + Math.min(...X).toFixed(0) + '…' + Math.max(...X).toFixed(0) + ' pad ' + r.padL + ',' + r.padR);
+  }
+  // a moved letter's shadow follows it: with no gap the shadow touches the letter everywhere
+  const solidG = A.applyEffects(box, E({ fill: 'glitch', shadow: 'extrude', angle: 0, length: 100 }));
+  ok(solidG.segs.length === 1, 'the glitch shadow follows the shifted bands (' + solidG.segs.length + ' pieces)');
+  // joined letters still meet at the edge
+  const J = { adv: 300, l: true, r: true, contours: [sq(-80, 0, 380, 100)] };
+  for (const f of ['outline', 'topo', 'glitch', 'wavy', 'echo', 'dashed']) {
+    const r = A.applyEffects(J, E({ fill: f, line: 20, space: 40, gamp: 100 })), a = cutX(r, 0.01), b = cutX(r, 299.99);
+    ok(a.length === b.length && a.every((y, i) => Math.abs(y - b[i]) < 2), f + ' meets at the join: ' + a.map(v => v.toFixed(0)) + ' | ' + b.map(v => v.toFixed(0)));
+  }
+  // a gradient down to nothing stays finite for every pixel type
+  for (const t of ['oval', 'bulge', 'pinch', 'conic', 'stepped', 'organic']) {
+    const r = A.applyEffects(box, E({ fill: 'strip', pshape: t, pgrad: true, gmin: 0 }));
+    ok(r.segs.length > 5 && polys(r).flat().every(q => isFinite(q[0]) && isFinite(q[1])), 'gradient to zero with ' + t);
+  }
+  // every look exports under its own name
+  const p = A.newProject(false); p.vector = { name: 'T', asc: 800, desc: 200, space: 250, glyphs: new Map([['U+0041', box]]) };
+  const names = new Map();
+  for (const [k, list] of [['fill', A.EFFECT_FILLS], ['shadow', A.EFFECT_SHADOWS.slice(1)], ['backdrop', A.EFFECT_BACKDROPS.slice(1)]]) for (const v of list) {
+    p.effects = E({ [k]: v }); const n = A.buildOTF(p).info.family;
+    ok(!names.has(n) && !/undefined/.test(n) && n !== p.family, v + ' has its own font name: ' + n + (names.has(n) ? ' (same as ' + names.get(n) + ')' : '')); names.set(n, v);
+  }
+  // pages grow to hold ink past the line box
+  p.effects = E({ fill: 'echo', space: 120, ecount: 4 }); p.preview.text = 'A';
+  for (const [n, svg] of [['glyph', A.glyphSvg(p, 'U+0041')], ['specimen', A.specimenSvg(p)]]) {
+    const H = +/viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(svg)[1], d = / d="([^"]+)"/.exec(svg)[1], ys = [...d.matchAll(/[ML]?\s*(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m => +m[2]);
+    ok(Math.min(...ys) >= -0.5 && Math.max(...ys) <= H + 0.5, n + ' SVG holds the echoes: ' + Math.min(...ys).toFixed(0) + '…' + Math.max(...ys).toFixed(0) + ' of ' + H);
+  }
+}
+// the newer fills and the fading shadow, each with a sanity bound
+{
+  const solid = 160000;
+  const ar = r => area(r);
+  const topo = ar(A.applyEffects(box, E({ fill: 'topo' })));
+  ok(topo > 0 && topo < solid * 0.9, 'contours draw lines inside the letter: ' + topo.toFixed(0));
+  const dith = ar(A.applyEffects(box, E({ fill: 'dither' })));
+  ok(dith > solid * 0.1 && dith < solid * 0.9, 'dither keeps part of the letter: ' + dith.toFixed(0));
+  const ech = A.applyEffects(box, E({ fill: 'echo', ecount: 3 }));
+  ok(ar(ech) > solid && ech.padR > 0, 'echoes add rings outside and widen the advance: ' + ar(ech).toFixed(0));
+  const gl = A.applyEffects(box, E({ fill: 'glitch' }));
+  ok(ar(gl) > solid * 0.5 && gl.padL > 0, 'glitch keeps the letter, shifted in bands');
+  const wv = ar(A.applyEffects(box, E({ fill: 'wavy' })));
+  ok(wv > 0 && wv < solid * 0.7, 'wavy outline is a ring: ' + wv.toFixed(0));
+  const ol = ar(A.applyEffects(box, E({ fill: 'outline' })));
+  const da = A.applyEffects(box, E({ fill: 'dashed' }));
+  ok(ar(da) > 0 && ar(da) < ol * 0.9 && da.segs.length > 4, 'dashes are fewer than the full outline: ' + ar(da).toFixed(0) + ' vs ' + ol.toFixed(0) + ', pieces ' + da.segs.length);
+  const fd = ar(A.applyEffects(box, E({ shadow: 'fade', angle: 0, length: 100, sfade: 50, sgap: 0 })));
+  const ex = ar(A.applyEffects(box, E({ shadow: 'extrude', angle: 0, length: 100, sgap: 0 })));
+  ok(fd > solid && fd < ex, 'fading shadow sits between no shadow and a full extrude: ' + fd.toFixed(0) + ' vs ' + ex.toFixed(0));
+  const fd0 = ar(A.applyEffects(box, E({ shadow: 'fade', angle: 0, length: 100, sfade: 0, sgap: 0 })));
+  near(fd0, ex, 1500, 'fade 0% equals the extrude');
+  for (const f of ['topo', 'dither', 'echo', 'glitch', 'wavy', 'dashed']) {
+    const o = JSON.parse(A.serializeProject(A.newProject(false))); o.effects = { fill: f, ecount: 4, dcell: 12, gslice: 50, gamp: 30, wamp: 20, wlen: 120, dlen: 40, dgap: 20, sfade: 50 };
+    try { A.parseProject(JSON.stringify(o)); } catch (e) { ok(false, f + ' refused: ' + e.message); }
+  }
+  const o2 = JSON.parse(A.serializeProject(A.newProject(false))); o2.effects = { shadow: 'fade', sfade: 50 };
+  try { A.parseProject(JSON.stringify(o2)); } catch (e) { ok(false, 'fade shadow refused: ' + e.message); }
+  const o3 = JSON.parse(A.serializeProject(A.newProject(false))); o3.effects = { fill: 'wobble' };
+  try { A.parseProject(JSON.stringify(o3)); ok(false, 'accepted an unknown fill'); } catch (e) { /* refused */ }
+}
 console.log(fails ? fails + ' FAILURES' : 'ALL VECTOR TESTS PASSED');
 process.exit(fails ? 1 : 0);

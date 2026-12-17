@@ -33,13 +33,17 @@ function validateFamily(s) {
 
 /* Exports carry the look in their name, so fonts installed from different settings never replace
    each other (operating systems and design apps cache fonts by name). */
+const FILL_TAGS = { outline: 'Outline', inline: 'Inline', stripes: 'Stripes', double: 'Double', dots: 'Dots', diagonal: 'Diagonal', tiles: 'Tiles',
+  strip: 'Pixel Strips', taper: 'Tapered', topo: 'Contours', dither: 'Dither', echo: 'Echoes', glitch: 'Glitch', wavy: 'Wavy', dashed: 'Dashed' };
+const SHADOW_TAGS = { drop: 'Shadow', extrude: '3D', halo: 'Halo', hatch: 'Hatched', fade: 'Speed Lines' };
+const BACKDROP_TAGS = { lines: 'Lines', dots: 'Dotted Back', tag: 'Tag' };
 function styleTag(p) {
   if (p.vector) {
     const e = p.effects, t = [];
     if (e.round > 0) t.push('Round');
-    if (e.fill !== 'solid') t.push({ outline: 'Outline', inline: 'Inline', stripes: 'Stripes' }[e.fill]);
-    if (e.shadow !== 'none' && e.length > 0) t.push(e.shadow === 'extrude' ? '3D' : 'Shadow');
-    if (e.backdrop === 'lines') t.push('Lines');
+    if (e.fill !== 'solid') t.push(FILL_TAGS[e.fill]);
+    if (e.shadow !== 'none' && e.length > 0) t.push(SHADOW_TAGS[e.shadow]);
+    if (e.backdrop !== 'none') t.push(BACKDROP_TAGS[e.backdrop]);
     return t.length ? t.join(' ') : 'Plain';
   }
   const s = p.shape, st = STYLE_BY_ID.get(styleOf(s));

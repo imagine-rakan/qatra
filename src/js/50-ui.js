@@ -424,9 +424,9 @@ function scheduleEditor() { if (!editorRAF) editorRAF = nextFrame(() => { editor
 
 function renderVectorEditor() {
   const svg = $('editor'), def = selDef() || {}, join = def.join || {};
-  const o = glyphOutline(P, sel), M = o.metrics, box = lineBox(P), yb = 0.5 - P.grid.baseline;
+  const o = glyphOutline(P, sel), M = o.metrics, box = lineBox(P), view = inkLineBox(P, [sel]), yb = 0.5 - P.grid.baseline;
   const W = Math.max(M.adv, box.height * 0.5), pad = 1, x0 = M.L - (W - M.adv) / 2 - pad;
-  svg.setAttribute('viewBox', [x0, -box.top - pad, W + 2 * pad, box.height + 2 * pad].map(v => +v.toFixed(3)).join(' '));
+  svg.setAttribute('viewBox', [x0, -view.top - pad, W + 2 * pad, view.height + 2 * pad].map(v => +v.toFixed(3)).join(' '));
   if (edZoom !== 1) applyZoom(); // the grid's box changes with its size
   const kids = [sv('rect', { class: 'cellbg', x: M.L, y: -box.top, width: Math.max(M.adv, 0.01), height: box.height })];
   const d = segsToD(o.contours, 0, 0, 1, 4);
@@ -1248,13 +1248,26 @@ const FX_GROUPS = [
     { id: 'double', label: 'Double', fx: () => ({ fill: 'double' }) },
     { id: 'dots', label: 'Dots', fx: () => ({ fill: 'dots' }) },
     { id: 'diagonal', label: 'Diagonal', fx: () => ({ fill: 'diagonal' }) },
-    { id: 'tiles', label: 'Tiles', fx: () => ({ fill: 'tiles' }) }] },
+    { id: 'tiles', label: 'Tiles', fx: () => ({ fill: 'tiles' }) },
+    { id: 'strip', label: 'Pixel strips', fx: () => ({ fill: 'strip' }) },
+    { id: 'taper', label: 'Tapered stripes', fx: () => ({ fill: 'taper' }) },
+    { id: 'topo', label: 'Contours', fx: () => ({ fill: 'topo' }) },
+    { id: 'dither', label: 'Dither', fx: () => ({ fill: 'dither' }) },
+    { id: 'echo', label: 'Echoes', fx: () => ({ fill: 'echo' }) },
+    { id: 'glitch', label: 'Glitch', fx: () => ({ fill: 'glitch' }) },
+    { id: 'wavy', label: 'Wavy', fx: () => ({ fill: 'wavy' }) },
+    { id: 'dashed', label: 'Dashed', fx: () => ({ fill: 'dashed' }) }] },
+  { host: 'fx-tprof-cards', name: 'Stripe profile', cur: e => e.tprof, cards: [
+    ['flat', 'Flat'], ['capsule', 'Capsule'], ['oval', 'Oval'], ['conic', 'Conic'], ['reverse', 'Reverse conic'], ['bulge', 'Bulge'],
+    ['pinch', 'Pinch'], ['double', 'Double cone'], ['wave', 'Wave'], ['beaded', 'Beaded'], ['stepped', 'Stepped'], ['organic', 'Organic']
+  ].map(([id, label]) => ({ id, label, fx: () => ({ tprof: id, fill: 'taper' }) })) },
   { host: 'fx-shadow-cards', name: 'Shadow', cur: e => e.shadow, cards: [
     { id: 'none', label: 'None', fx: () => ({ shadow: 'none' }) },
     { id: 'drop', label: 'Drop', fx: e => ({ shadow: 'drop', length: e.length || 80 }) },
     { id: 'extrude', label: '3D', fx: e => ({ shadow: 'extrude', length: e.length || 80 }) },
     { id: 'halo', label: 'Halo', fx: e => ({ shadow: 'halo', length: Math.min(e.length || 30, 40), sgap: e.sgap || 14 }) },
-    { id: 'hatch', label: 'Hatched', fx: e => ({ shadow: 'hatch', length: e.length || 80 }) }] },
+    { id: 'hatch', label: 'Hatched', fx: e => ({ shadow: 'hatch', length: e.length || 80 }) },
+    { id: 'fade', label: 'Fade', fx: e => ({ shadow: 'fade', length: e.length || 120 }) }] },
   { host: 'fx-lines-cards', name: 'Behind the letters', cur: e => e.backdrop, cards: [
     { id: 'none', label: 'Nothing', fx: () => ({ backdrop: 'none' }) },
     { id: 'lines', label: 'Lines', fx: () => ({ backdrop: 'lines' }) },
@@ -1270,7 +1283,7 @@ function setEffect(k, v, msg) {
 function pickEffect(g, c) {
   if (g.cur(P.effects) === c.id) return;
   change(() => { Object.assign(P.effects, c.fx(P.effects)); });
-  syncEffects(); onShapeChanged(); scheduleSave();
+  syncControls(); onShapeChanged(); scheduleSave();
   toast(g.name + ': ' + c.label);
 }
 function cardKeys(host, ids, cur, pick) {
@@ -1289,6 +1302,18 @@ function bindEffects() {
   fx('length', 'fx-shadow-ctl'); fx('sgap', 'fx-shadow-ctl');
   for (const k of ['bcount', 'bspace', 'bwidth', 'bstart']) fx(k, 'fx-lines-ctl');
   for (const k of ['dsize', 'dspace', 'bpad']) fx(k, 'fx-back-ctl');
+  for (const k of ['psize', 'pspace', 'pangle', 'gmin', 'gangle']) fx(k, 'fx-pixel-ctl');
+  for (const k of ['dcell', 'ecount', 'gslice', 'gamp', 'wamp', 'wlen', 'dlen', 'dgap']) fx(k, 'fx-fill-ctl');
+  fx('sfade', 'fx-shadow-ctl'); fx('sspace', 'fx-shadow-ctl');
+  const PSHAPES = [['square', 'Square'], ['circle', 'Circle'], ['diamond', 'Diamond'], ['plus', 'Plus'], ['capsule', 'Capsule'], ['oval', 'Oval'], ['conic', 'Conic'], ['reverse', 'Reverse conic'], ['bulge', 'Bulge'], ['pinch', 'Pinch'], ['double', 'Double cone'], ['wave', 'Wave'], ['beaded', 'Beaded'], ['stepped', 'Stepped'], ['organic', 'Organic']];
+  const psel = $('fx-pshape');
+  for (const [v, l] of PSHAPES) psel.append(h('option', { value: v, text: l }));
+  psel.addEventListener('change', () => {
+    change(() => { P.effects.pshape = psel.value; P.effects.fill = 'strip'; });
+    syncEffects(); onShapeChanged(); scheduleSave();
+    toast('Pixel type: ' + psel.selectedOptions[0].textContent);
+  });
+  $('fx-pgrad').addEventListener('change', e => setEffect('pgrad', e.target.checked, e.target.checked ? 'Pixels get smaller across the letter' : 'Pixels all the same size'));
   $('fx-bcut').addEventListener('change', e => setEffect('bcut', e.target.checked, e.target.checked ? 'The background cuts through the letters' : 'The background sits behind the letters'));
   for (const g of FX_GROUPS) {
     const host = $(g.host);
@@ -1328,6 +1353,7 @@ function renderFxThumbs() {
   fxThumbKey = key; renderFxThumbs.v = P.vector;
   const vg = fxSample(), ext = vectorExtent(P.vector);
   for (const g of FX_GROUPS) for (const c of g.cards) {
+    if (g.host === 'fx-tprof-cards' && P.effects.fill !== 'taper') continue; // hidden now; the key changes when they show
     const b = $(g.host).querySelector('[data-id="' + c.id + '"]');
     if (!vg) { b._path.setAttribute('d', ''); continue; }
     const e = Object.assign({}, P.effects, c.fx(P.effects));
@@ -1383,8 +1409,23 @@ function syncEffects() {
     b.setAttribute('aria-checked', sel ? 'true' : 'false'); b.tabIndex = sel ? 0 : -1;
   }
   ctlWraps.round.hidden = !(e.round > 0);
-  ctlWraps.line.hidden = e.fill === 'solid';
-  ctlWraps.space.hidden = e.fill === 'solid' || e.fill === 'outline';
+  const px = e.fill === 'strip';
+  $('fx-pixel-opts').hidden = !px;
+  $('fx-taper-opts').hidden = e.fill !== 'taper';
+  $('fx-pgrad').checked = !!e.pgrad;
+  $('fx-pshape').value = e.pshape;
+  ctlWraps.psize.hidden = ctlWraps.pspace.hidden = ctlWraps.pangle.hidden = !px;
+  ctlWraps.gmin.hidden = ctlWraps.gangle.hidden = !(px && e.pgrad);
+  // which sliders each fill reads
+  const f = e.fill;
+  ctlWraps.line.hidden = ['solid', 'strip', 'dither', 'glitch'].includes(f);
+  ctlWraps.space.hidden = !['inline', 'stripes', 'double', 'dots', 'diagonal', 'tiles', 'taper', 'topo', 'echo', 'dither'].includes(f);
+  ctlWraps.dcell.hidden = f !== 'dither';
+  ctlWraps.ecount.hidden = f !== 'echo';
+  ctlWraps.gslice.hidden = ctlWraps.gamp.hidden = f !== 'glitch';
+  ctlWraps.wamp.hidden = ctlWraps.wlen.hidden = f !== 'wavy';
+  ctlWraps.dlen.hidden = ctlWraps.dgap.hidden = f !== 'dashed';
+  ctlWraps.sfade.hidden = ctlWraps.sspace.hidden = e.shadow !== 'fade';
   $('fx-shadow-opts').hidden = e.shadow === 'none';
   $('fx-dir').hidden = e.shadow === 'halo';
   ctlWraps.length.querySelector('label').textContent = e.shadow === 'halo' ? 'Halo width' : 'Shadow length';

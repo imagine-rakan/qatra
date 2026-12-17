@@ -276,6 +276,14 @@ function placeMarks(p, baseId, baseAdv, ids) {
   return out;
 }
 
+/* the line box grown to hold these glyphs' ink: outline effects (echoes, halos, shadows) can reach past it */
+function inkLineBox(p, ids) {
+  const box = lineBox(p);
+  if (!p.vector) return box;
+  let top = box.top, bottom = box.top - box.height;
+  for (const id of ids) { const b = inkBox(p, id); if (b) { top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom); } }
+  return { top, height: top - bottom };
+}
 /* maxWidth (cells, optional) wraps lines at spaces so they fit */
 function layoutText(p, text, maxWidth) {
   const t = thicknessCells(p);
@@ -331,6 +339,10 @@ function layoutText(p, text, maxWidth) {
   for (const line of rows) { const ln = lay(line, true); lines.push(ln); width = Math.max(width, ln.width); }
   for (const ln of lines) if (ln.rtl) { const dx = width - ln.width; for (const it of ln.items) it.x += dx; }
   const box = lineBox(p);
+  if (p.vector) {
+    const ib = inkLineBox(p, lines.flatMap(ln => ln.items.filter(it => !it.missing).map(it => it.id)));
+    above = Math.max(above, ib.top - box.top); below = Math.max(below, ib.height - box.height - (ib.top - box.top));
+  }
   const lineH = box.height + p.preview.leading;
   return { lines, width, lineH, height: lines.length ? (lines.length - 1) * lineH + box.height : box.height, missing: [...missing], above: Math.max(0, above), below: Math.max(0, below) };
 }
@@ -349,15 +361,16 @@ function svgDoc(w, h, body, title, paper) {
 }
 const SVG_CELL = 20;
 function glyphSvg(p, id, withPaper) {
-  const o = glyphOutline(p, id), M = o.metrics, box = lineBox(p), k = SVG_CELL;
+  const o = glyphOutline(p, id), M = o.metrics, box = inkLineBox(p, [id]), k = SVG_CELL;
   const d = segsToD(o.contours, M.L, box.top, k, 3);
   const def = glyphDef(p, id);
   return svgDoc(M.adv * k, box.height * k, d ? '<path fill="' + p.preview.ink + '" fill-rule="nonzero" d="' + d + '"/>\n' : '',
     p.family + ' — ' + (def ? def.label : id) + ' (' + id + ')', withPaper ? p.preview.paper : null);
 }
 function alphabetSvg(p) {
-  const k = SVG_CELL, box = lineBox(p), ids = allGlyphIds(p).filter(id => isDesigned(p, id));
-  const perRow = 12, cellW = (p.grid.cols + thicknessCells(p) + 2) * k, labelH = 18, cellH = box.height * k + labelH + 10;
+  const k = SVG_CELL, ids = allGlyphIds(p).filter(id => isDesigned(p, id)), box = inkLineBox(p, ids);
+  const widest = p.vector ? Math.max(0, ...ids.map(id => glyphOutline(p, id).metrics.adv)) : 0;
+  const perRow = 12, cellW = Math.max(p.grid.cols + thicknessCells(p) + 2, widest + 2) * k, labelH = 18, cellH = box.height * k + labelH + 10;
   let body = '';
   ids.forEach((id, i) => {
     const o = glyphOutline(p, id), M = o.metrics;
@@ -554,11 +567,13 @@ function parseProject(text) {
   if (typeof ef !== 'object' || Array.isArray(ef)) fail('Effects must be an object');
   if (ef.fill != null && !EFFECT_FILLS.includes(ef.fill)) fail('Unknown fill effect: ' + String(ef.fill).slice(0, 40));
   if (ef.shadow != null && !EFFECT_SHADOWS.includes(ef.shadow)) fail('Unknown shadow effect: ' + String(ef.shadow).slice(0, 40));
+  if (ef.pshape != null && !EFFECT_PSHAPES.includes(ef.pshape)) fail('Unknown pixel shape: ' + String(ef.pshape).slice(0, 40));
+  if (ef.tprof != null && !EFFECT_TPROFS.includes(ef.tprof)) fail('Unknown stripe profile: ' + String(ef.tprof).slice(0, 40));
   if (ef.angle != null && (!Number.isInteger(ef.angle) || ef.angle < 0 || ef.angle >= 360 || ef.angle % 45)) fail('Shadow direction must be 0, 45, … or 315');
   p.effects = Object.assign({}, EFFECT_DEFAULTS);
   if (ef.backdrop != null && !EFFECT_BACKDROPS.includes(ef.backdrop)) fail('Unknown backdrop effect: ' + String(ef.backdrop).slice(0, 40));
-  for (const k of ['bcut', 'bfit']) if (ef[k] != null && typeof ef[k] !== 'boolean') fail('Effect setting ' + k + ' must be true or false');
-  for (const k of ['fill', 'shadow', 'angle', 'backdrop', 'bcut', 'bfit']) if (ef[k] != null) p.effects[k] = ef[k];
+  for (const k of ['bcut', 'bfit', 'pgrad']) if (ef[k] != null && typeof ef[k] !== 'boolean') fail('Effect setting ' + k + ' must be true or false');
+  for (const k of ['fill', 'shadow', 'angle', 'backdrop', 'bcut', 'bfit', 'pshape', 'pgrad', 'tprof']) if (ef[k] != null) p.effects[k] = ef[k];
   for (const k of Object.keys(EFFECT_LIMITS)) if (ef[k] != null) p.effects[k] = vNum(ef[k], LIMITS[k], LIMITS[k].label);
   if (o.vector != null) p.vector = parseVector(o.vector, p);
   return { project: p, ignored };

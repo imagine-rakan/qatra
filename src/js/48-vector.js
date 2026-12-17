@@ -10,11 +10,15 @@
 const VEC_TRACE_EM = 500;   // canvas pixels per em when tracing a source font
 const VEC_FIELD_U = 4;      // font units per distance-field sample
 const VEC_JOIN_OVERLAP = 1; // joined shapes and background lines reach this far past the advance edge
-const EFFECT_FILLS = ['solid', 'outline', 'inline', 'stripes', 'double', 'dots', 'diagonal', 'tiles'];
-const EFFECT_SHADOWS = ['none', 'drop', 'extrude', 'halo', 'hatch'];
+const EFFECT_FILLS = ['solid', 'outline', 'inline', 'stripes', 'double', 'dots', 'diagonal', 'tiles', 'strip', 'taper', 'topo', 'dither', 'echo', 'glitch', 'wavy', 'dashed'];
+const EFFECT_PSHAPES = ['square', 'circle', 'diamond', 'plus', 'capsule', 'oval', 'conic', 'reverse', 'bulge', 'pinch', 'double', 'wave', 'beaded', 'stepped', 'organic'];
+const EFFECT_TPROFS = ['flat', 'capsule', 'oval', 'conic', 'reverse', 'bulge', 'pinch', 'double', 'wave', 'beaded', 'stepped', 'organic'];
+const EFFECT_SHADOWS = ['none', 'drop', 'extrude', 'halo', 'hatch', 'fade'];
 const EFFECT_BACKDROPS = ['none', 'lines', 'dots', 'tag'];
 const EFFECT_DEFAULTS = { round: 0, fill: 'solid', line: 40, space: 70, shadow: 'none', angle: 45, length: 80, sgap: 0,
-  backdrop: 'none', bcount: 5, bspace: 90, bwidth: 14, bstart: 20, bcut: true, bfit: true, dsize: 26, dspace: 64, bpad: 40 };
+  backdrop: 'none', bcount: 5, bspace: 90, bwidth: 14, bstart: 20, bcut: true, bfit: true, dsize: 26, dspace: 64, bpad: 40,
+  pshape: 'square', psize: 40, pspace: 70, pangle: 0, pgrad: false, gmin: 20, gangle: 0, tprof: 'flat',
+  ecount: 3, dcell: 20, gslice: 60, gamp: 40, wamp: 25, wlen: 160, dlen: 60, dgap: 30, sfade: 50, sspace: 40 };
 const EFFECT_LIMITS = {
   round: { min: 0, max: 200, slider: [0, 120], step: 1, unit: 'u', def: 0, label: 'Corner radius' },
   line: { min: 2, max: 300, slider: [4, 150], step: 1, unit: 'u', def: 40, label: 'Line width' },
@@ -27,7 +31,22 @@ const EFFECT_LIMITS = {
   bstart: { min: -800, max: 1500, slider: [-300, 800], step: 1, unit: 'u', def: 20, label: 'Lowest line height' },
   dsize: { min: 4, max: 300, slider: [6, 120], step: 1, unit: 'u', def: 26, label: 'Dot size' },
   dspace: { min: 10, max: 600, slider: [20, 240], step: 1, unit: 'u', def: 64, label: 'Dot spacing' },
-  bpad: { min: 0, max: 400, slider: [0, 200], step: 1, unit: 'u', def: 40, label: 'Tag margin' }
+  bpad: { min: 0, max: 400, slider: [0, 200], step: 1, unit: 'u', def: 40, label: 'Tag margin' },
+  psize: { min: 10, max: 300, slider: [10, 160], step: 1, unit: 'u', def: 40, label: 'Pixel size' },
+  pspace: { min: 10, max: 600, slider: [20, 240], step: 1, unit: 'u', def: 70, label: 'Pixel spacing' },
+  pangle: { min: -180, max: 180, slider: [-180, 180], step: 1, unit: '°', def: 0, label: 'Pixel angle' },
+  gmin: { min: 0, max: 100, slider: [0, 100], step: 1, unit: '%', def: 20, label: 'Smallest pixel' },
+  gangle: { min: -180, max: 180, slider: [-180, 180], step: 1, unit: '°', def: 0, label: 'Gradient angle' },
+  ecount: { min: 1, max: 12, slider: [1, 8], step: 1, unit: '', def: 3, label: 'Echo count' },
+  dcell: { min: 8, max: 200, slider: [8, 60], step: 1, unit: 'u', def: 20, label: 'Dither cell' },
+  gslice: { min: 8, max: 400, slider: [20, 160], step: 1, unit: 'u', def: 60, label: 'Glitch band' },
+  gamp: { min: 0, max: 300, slider: [0, 120], step: 1, unit: 'u', def: 40, label: 'Glitch shift' },
+  wamp: { min: 0, max: 200, slider: [0, 80], step: 1, unit: 'u', def: 25, label: 'Wave height' },
+  wlen: { min: 20, max: 1000, slider: [60, 400], step: 1, unit: 'u', def: 160, label: 'Wave length' },
+  dlen: { min: 4, max: 600, slider: [20, 200], step: 1, unit: 'u', def: 60, label: 'Dash length' },
+  dgap: { min: 2, max: 400, slider: [10, 120], step: 1, unit: 'u', def: 30, label: 'Dash gap' },
+  sfade: { min: 0, max: 100, slider: [0, 100], step: 1, unit: '%', def: 50, label: 'Shadow fade' },
+  sspace: { min: 10, max: 200, slider: [12, 100], step: 1, unit: 'u', def: 40, label: 'Shadow line spacing' }
 };
 Object.assign(LIMITS, EFFECT_LIMITS);
 
@@ -209,7 +228,9 @@ function clipLoopX(pts, xmin, xmax) {
 }
 
 /* ---- signed distance field of closed polylines (font units) ---- */
-function distanceField(loops, x0, y0, s, W, H) {
+/* dash (optional): {len, gap, out} also fills out with the distance to the nearest dash along the edge, the dashes
+   spread evenly round each contour */
+function distanceField(loops, x0, y0, s, W, H, dash) {
   const N = W * H, inside = new Uint8Array(N);
   // nonzero fill at sample points, row by row
   const edges = [];
@@ -234,9 +255,16 @@ function distanceField(loops, x0, y0, s, W, H) {
   }
   // exact nearest points within ~2 samples of every edge
   const d = new Float64Array(N).fill(Infinity), nx = new Float64Array(N), ny = new Float64Array(N);
-  const R = 2 * s;
-  for (const L of loops) for (let k = 0, n = L.length; k < n; k++) {
-    const a = L[k], b = L[(k + 1) % n], ex = b[0] - a[0], ey = b[1] - a[1], e2 = ex * ex + ey * ey;
+  const R = 2 * s, da = dash ? dash.out : null;
+  for (const L of loops) {
+   let T = 0, per = 1, half = 0, run = 0;
+   if (da) {
+     for (let k = 0, n = L.length; k < n; k++) T += Math.hypot(L[(k + 1) % n][0] - L[k][0], L[(k + 1) % n][1] - L[k][1]);
+     per = (T || 1) / Math.max(1, Math.round(T / (dash.len + dash.gap)));
+     half = per * dash.len / (dash.len + dash.gap) / 2;
+   }
+   for (let k = 0, n = L.length; k < n; k++) {
+    const a = L[k], b = L[(k + 1) % n], ex = b[0] - a[0], ey = b[1] - a[1], e2 = ex * ex + ey * ey, el = da ? Math.sqrt(e2) : 0;
     const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - R - x0) / s)), i1 = Math.min(W - 1, Math.ceil((Math.max(a[0], b[0]) + R - x0) / s));
     const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - R - y0) / s)), j1 = Math.min(H - 1, Math.ceil((Math.max(a[1], b[1]) + R - y0) / s));
     for (let j = j0; j <= j1; j++) {
@@ -247,15 +275,20 @@ function distanceField(loops, x0, y0, s, W, H) {
         t = t < 0 ? 0 : t > 1 ? 1 : t;
         const qx = a[0] + ex * t, qy = a[1] + ey * t, ux = X - qx, uy = Y - qy, dd = Math.sqrt(ux * ux + uy * uy);
         const m = j * W + i;
-        if (dd < d[m] && dd <= R) { d[m] = dd; nx[m] = qx; ny[m] = qy; }
+        if (dd < d[m] && dd <= R) {
+          d[m] = dd; nx[m] = qx; ny[m] = qy;
+          if (da) { const u = (run + t * el) % per; da[m] = Math.min(u, per - u) - half; }
+        }
       }
     }
+    run += el;
+   }
   }
   // propagate nearest points (two raster sweeps)
   const tryN = (m, q, X, Y) => {
     if (d[q] === Infinity) return;
     const ux = X - nx[q], uy = Y - ny[q], dd = Math.sqrt(ux * ux + uy * uy);
-    if (dd < d[m]) { d[m] = dd; nx[m] = nx[q]; ny[m] = ny[q]; }
+    if (dd < d[m]) { d[m] = dd; nx[m] = nx[q]; ny[m] = ny[q]; if (da) da[m] = da[q]; }
   };
   for (let j = 0; j < H; j++) {
     const Y = y0 + j * s;
@@ -302,7 +335,7 @@ function sweepMin(f, W, H, dx, dy, n) {
 }
 
 /* ---- effects ---- */
-function effectsKey(e) { return [e.round, e.fill, e.line, e.space, e.shadow, e.angle, e.length, e.sgap, e.backdrop, e.bcount, e.bspace, e.bwidth, e.bstart, e.bcut ? 1 : 0, e.bfit === false ? 0 : 1, e.dsize, e.dspace, e.bpad].join('|'); }
+function effectsKey(e) { return [e.round, e.fill, e.line, e.space, e.shadow, e.angle, e.length, e.sgap, e.backdrop, e.bcount, e.bspace, e.bwidth, e.bstart, e.bcut ? 1 : 0, e.bfit === false ? 0 : 1, e.dsize, e.dspace, e.bpad, e.pshape, e.psize, e.pspace, e.pangle, e.pgrad ? 1 : 0, e.gmin, e.gangle, e.tprof, e.ecount, e.dcell, e.gslice, e.gamp, e.wamp, e.wlen, e.dlen, e.dgap, e.sfade, e.sspace].join('|'); }
 /* lowest and highest ink over the whole alphabet (font units), for lines that cover every letter */
 const VEC_EXTENT = new WeakMap();
 function vectorExtent(v) {
@@ -339,10 +372,147 @@ function backdropBand(e, ext) {
   const top = ext ? ext.top : 750, bottom = ext ? ext.bottom : -250, pad = e.backdrop === 'tag' ? e.bpad : 0;
   return { y0: bottom - pad, y1: top + pad };
 }
+/* pixel types: the signed distance to one pixel of size r (half of its size), in its own turned frame */
+function sdfPoly(pts, du, dv) {
+  // convex polygon: the largest signed distance to its edges (inside is negative)
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  const P = area >= 0 ? pts : pts.slice().reverse();
+  let d = -Infinity;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], ex = b[0] - a[0], ey = b[1] - a[1], L = Math.hypot(ex, ey) || 1;
+    d = Math.max(d, (du - a[0]) * ey / L - (dv - a[1]) * ex / L);
+  }
+  return d;
+}
+function sdfRect(cx, cy, hx, hy, du, dv) { return Math.max(Math.abs(du - cx) - hx, Math.abs(dv - cy) - hy); }
+function pixelShapeSdf(shape, du, dv, r) {
+  const a = Math.abs(du), b = Math.abs(dv), len = Math.hypot(du, dv), th = Math.atan2(dv, du);
+  if (r < 0.5) return len + 1; // shrunk to nothing by the gradient
+  switch (shape) {
+    case 'circle': return len - r;
+    case 'diamond': return (a + b - r) / Math.SQRT2;
+    case 'plus': return Math.min(Math.max(a - r, b - r / 3), Math.max(b - r, a - r / 3));
+    case 'capsule': { const h = r * 0.5, px = du - clamp(du, -h, h); return Math.hypot(px, dv) - r * 0.5; }
+    case 'oval': return (Math.hypot(du / r, dv / (0.6 * r)) - 1) * 0.6 * r;
+    case 'conic': return sdfPoly([[r, 0], [-r, r], [-r, -r]], du, dv);
+    case 'reverse': return sdfPoly([[-r, 0], [r, r], [r, -r]], du, dv);
+    case 'bulge': return Math.max(a - r, b - r * (0.7 + 0.3 * Math.max(0, 1 - (du / r) * (du / r))));
+    case 'pinch': return Math.max(a - r, b - r * (0.35 + 0.65 * Math.min(1, a / r)));
+    case 'double': return sdfPoly([[r, 0], [0, 0.6 * r], [-r, 0], [0, -0.6 * r]], du, dv);
+    case 'wave': return len - r * (0.8 + 0.2 * Math.cos(3 * th));
+    case 'beaded': return Math.min(Math.hypot(du - 0.5 * r, dv) - 0.4 * r, Math.hypot(du + 0.5 * r, dv) - 0.4 * r, Math.hypot(du, dv - 0.5 * r) - 0.4 * r, Math.hypot(du, dv + 0.5 * r) - 0.4 * r);
+    case 'stepped': return Math.min(sdfRect(0, -0.67 * r, r, 0.33 * r, du, dv), sdfRect(0.17 * r, 0, 0.5 * r, 0.33 * r, du, dv), sdfRect(0.67 * r, 0.67 * r, 0.33 * r, 0.33 * r, du, dv));
+    case 'organic': return len - r * (0.75 + 0.15 * Math.sin(2 * th + 0.5) + 0.1 * Math.cos(3 * th));
+    default: return Math.max(a, b) - r;
+  }
+}
+/* G: {cx, cy, c, s, per, ext} from applyEffects; a pixel's size follows its place along pangle when the gradient is on */
+function pixelSdf(e, X, Y, G) {
+  const x = X - G.cx, y = Y - G.cy;
+  const u = x * G.c + y * G.s, w = -x * G.s + y * G.c;
+  const uc = Math.round(u / G.per) * G.per, wc = Math.round(w / G.per) * G.per;
+  let r = e.psize / 2;
+  if (e.pgrad) {
+    // the pixel's centre, measured along the gradient direction
+    const xc = uc * G.c - wc * G.s, yc = uc * G.s + wc * G.c;
+    const t = clamp((xc * G.gc + yc * G.gs + G.ext) / (2 * G.ext), 0, 1), k = e.gmin / 100;
+    r *= k + (1 - k) * t;
+  }
+  return pixelShapeSdf(e.pshape, u - uc, w - wc, r);
+}
+/* tapered stripes: the stripe's half-width at t (0 = left edge of the letter, 1 = right edge), as a share of the line width */
+function taperProfile(k, t) {
+  const q = 2 * t - 1;
+  switch (k) {
+    case 'capsule': return Math.sqrt(Math.max(0, 1 - q * q));
+    case 'oval': return 0.35 + 0.65 * Math.sqrt(Math.max(0, 1 - q * q));
+    case 'conic': return 1 - t;
+    case 'reverse': return t;
+    case 'bulge': return Math.sin(Math.PI * t);
+    case 'pinch': return 0.25 + 0.75 * Math.abs(q);
+    case 'double': return 1 - Math.abs(q);
+    case 'wave': return 0.55 + 0.45 * Math.cos(4 * Math.PI * t);
+    case 'beaded': return 0.3 + 0.7 * Math.abs(Math.sin(4 * Math.PI * t));
+    case 'stepped': return (Math.min(3, Math.floor(t * 4)) + 1) / 4;
+    case 'organic': return 0.3 + 0.7 * Math.abs(Math.sin(3 * Math.PI * t + 0.6));
+    default: return 1;
+  }
+}
 function shadowVec(e) {
   if (e.shadow === 'none' || !(e.length > 0)) return [0, 0];
   const a = e.angle * Math.PI / 180; // 0 = right, 90 = down (screen)
   return [Math.round(Math.cos(a) * 1e6) / 1e6 * e.length, -Math.round(Math.sin(a) * 1e6) / 1e6 * e.length];
+}
+/* ---- dithering, glitch, wave and fading-shadow helpers ---- */
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(k => (k + 0.5) / 16);
+/* the thickness of echo ring k (1 = nearest): they thin outwards */
+function echoWidth(e, k) { return e.line * (1 - 0.6 * (k - 1) / e.ecount); }
+/* how far the two warping fills move the edge */
+function warpReach(e) { return e.fill === 'wavy' ? e.wamp : e.fill === 'glitch' ? e.gamp : 0; }
+/* the letter's distance field read from a moved position: glitch shifts horizontal bands sideways, wavy bends
+   both ways. The move dies out towards a joining edge, so neighbouring letters still meet there. */
+function warpField(sd, e, x0, y0, s, W, H, xl, xr) {
+  const out = new Float64Array(sd.length), glitch = e.fill === 'glitch', A = warpReach(e);
+  // easing over this distance keeps the move from folding back on itself
+  const ease = Math.max(1, glitch ? 2 * A : Math.max(2 * A, e.wlen / 4));
+  for (let j = 0, m = 0; j < H; j++) {
+    const Y = y0 + j * s;
+    let shift = 0;
+    if (glitch) { const q = Math.sin(Math.floor(Y / e.gslice) * 12.9898 + 78.233) * 43758.5453; shift = ((q - Math.floor(q)) * 2 - 1) * A; }
+    else shift = -A * Math.sin(2 * Math.PI * Y / e.wlen);
+    for (let i = 0; i < W; i++, m++) {
+      const X = x0 + i * s;
+      let k = 1;
+      if (xl != null) k = Math.min(k, clamp((X - xl) / ease, 0, 1));
+      if (xr != null) k = Math.min(k, clamp((xr - X) / ease, 0, 1));
+      const u = clamp(i - shift * k / s, 0, W - 1), v = glitch ? j : clamp(j + A * k * Math.sin(2 * Math.PI * X / e.wlen) / s, 0, H - 1);
+      const iu = Math.min(W - 2, Math.floor(u)), jv = Math.min(H - 2, Math.floor(v)), a = u - iu, b = v - jv, n = jv * W + iu;
+      out[m] = (sd[n] * (1 - a) + sd[n + 1] * a) * (1 - b) + (sd[n + W] * (1 - a) + sd[n + W + 1] * a) * b;
+    }
+  }
+  return out;
+}
+/* ordered (Bayer) dither: whole square pixels, denser deeper inside the letter. Each pixel is decided once, from the
+   depth at its centre; the result is the distance to the nearest pixel that is on. */
+function ditherField(sd, e, x0, y0, s, W, H) {
+  const c = e.dcell, i0 = Math.floor(x0 / c) - 1, j0 = Math.floor(y0 / c) - 1;
+  const nx = Math.ceil(W * s / c) + 4, ny = Math.ceil(H * s / c) + 4, on = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const u = ((i0 + i + 0.5) * c - x0) / s, v = ((j0 + j + 0.5) * c - y0) / s, iu = Math.floor(u), jv = Math.floor(v);
+    if (iu < 0 || jv < 0 || iu >= W - 1 || jv >= H - 1) continue;
+    const a = u - iu, b = v - jv, n = jv * W + iu;
+    const d = (sd[n] * (1 - a) + sd[n + 1] * a) * (1 - b) + (sd[n + W] * (1 - a) + sd[n + W + 1] * a) * b;
+    if (-d / e.space > BAYER4[((j0 + j) & 3) * 4 + ((i0 + i) & 3)]) on[j * nx + i] = 1;
+  }
+  const out = new Float64Array(W * H);
+  for (let j = 0, m = 0; j < H; j++) {
+    const Y = y0 + j * s, cj = Math.floor(Y / c) - j0;
+    for (let i = 0; i < W; i++, m++) {
+      const X = x0 + i * s, ci = Math.floor(X / c) - i0;
+      let d = c;
+      for (let q = Math.max(0, cj - 1); q <= Math.min(ny - 1, cj + 1); q++) for (let p = Math.max(0, ci - 1); p <= Math.min(nx - 1, ci + 1); p++)
+        if (on[q * nx + p]) d = Math.min(d, Math.max(Math.abs(X - (i0 + p + 0.5) * c), Math.abs(Y - (j0 + q + 0.5) * c)) - c / 2);
+      out[m] = d;
+    }
+  }
+  return out;
+}
+/* speed lines: how far (0…1 of n samples) each sample is from the ink it was swept from, going back along the direction */
+function sweepAge(f, W, H, dx, dy, n) {
+  const out = new Float64Array(f.length).fill(1);
+  for (let sj = 0; sj < H; sj++) for (let si = 0; si < W; si++) {
+    const pi = si - dx, pj = sj - dy;
+    if (pi >= 0 && pj >= 0 && pi < W && pj < H) continue;
+    let d = Infinity, prev = Infinity;
+    for (let i = si, j = sj; i >= 0 && j >= 0 && i < W && j < H; i += dx, j += dy) {
+      const m = j * W + i, v = f[m];
+      if (v < 0) d = 0; else if (prev < 0) d = v / (v - prev); else d += 1;
+      prev = v;
+      out[m] = Math.min(1, d / n);
+    }
+  }
+  return out;
 }
 /* vg: {adv, l, r, contours:[[x,y,...]]} in font units -> {loops (units), adv, padL, padR} after effects */
 function applyEffects(vg, e, ext) {
@@ -351,7 +521,10 @@ function applyEffects(vg, e, ext) {
   const halo = e.shadow === 'halo' && e.length > 0 ? e.length : 0;
   const [sx, sy] = halo ? [0, 0] : shadowVec(e);
   const ink = vg.contours.length > 0;
-  const padL = vg.l || !ink ? 0 : Math.max(0, -sx, halo), padR = vg.r || !ink ? 0 : Math.max(0, sx, halo);
+  // what reaches past the letter: the shadow, the halo, the echo rings, the wave and the glitch shift
+  const warp = warpReach(e);
+  const pad = Math.max(halo + warp, e.fill === 'echo' ? e.ecount * e.space + echoWidth(e, e.ecount) / 2 : 0);
+  const padL = vg.l || !ink ? 0 : Math.max(pad, warp - sx), padR = vg.r || !ink ? 0 : Math.max(pad, warp + sx);
   const xmin = vg.l ? -VEC_JOIN_OVERLAP : null, xmax = vg.r ? vg.adv + VEC_JOIN_OVERLAP : null;
   if (!hasFieldEffect(e)) {
     // exact contours, cut at the joining edges
@@ -370,29 +543,51 @@ function applyEffects(vg, e, ext) {
   const loops = loops0.map((L, i) => segs0[i] ? flattenSegs(segs0[i]) : L).filter(L => L.length >= 3);
   const lines = e.backdrop === 'lines', back = e.backdrop !== 'none';
   if (!loops.length && !back) return { segs: [], adv: vg.adv, padL, padR };
-  const s = VEC_FIELD_U;
+  // small pixels need a finer field to keep their shape
+  const s = (e.fill === 'strip' && e.psize < 30) || (e.fill === 'dither' && e.dcell < 20) ? VEC_FIELD_U / 2 : VEC_FIELD_U;
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
   for (const L of loops) for (const q of L) { if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; }
   // lines behind the letters run across the whole advance box
   const BL = backdropLines(e, ext);
+  // the pixel lattice, its gradient and the stripe profile are laid over the letter as it is cut at its joining edges
+  const fx0 = loops.length ? Math.max(bx0, xmin == null ? -Infinity : xmin) : 0, fx1 = loops.length ? Math.min(bx1, xmax == null ? Infinity : xmax) : 0;
+  const gw = Math.max(1, fx1 - fx0), gh = loops.length ? by1 - by0 : 1;
+  const pa = e.pangle * Math.PI / 180, ga = e.gangle * Math.PI / 180, gc = Math.cos(ga), gs = Math.sin(ga);
+  const PG = { cx: (fx0 + fx1) / 2, cy: loops.length ? (by0 + by1) / 2 : 0, c: Math.cos(pa), s: Math.sin(pa), gc, gs, x0: fx0, w: gw, per: Math.max(e.pspace, e.psize + 2), ext: Math.max(1, Math.abs(gc) * gw / 2 + Math.abs(gs) * gh / 2) };
   const lx0 = -padL - VEC_JOIN_OVERLAP, lx1 = vg.adv + padR + VEC_JOIN_OVERLAP, ly0 = BL.start - e.bwidth / 2, ly1 = BL.start + (BL.n - 1) * BL.per + e.bwidth / 2;
   const BB = backdropBand(e, ext);
   if (lines) { bx0 = Math.min(bx0, lx0); bx1 = Math.max(bx1, lx1); by0 = Math.min(by0, ly0); by1 = Math.max(by1, ly1); }
   else if (back) { bx0 = Math.min(bx0, lx0); bx1 = Math.max(bx1, lx1); by0 = Math.min(by0, BB.y0); by1 = Math.max(by1, BB.y1); }
-  const m = 3 * s + halo;
+  const m = 3 * VEC_FIELD_U + Math.max(pad, warp);
   bx0 = Math.min(bx0, bx0 + sx) - m; bx1 = Math.max(bx1, bx1 + sx) + m; by0 = Math.min(by0, by0 + sy) - m; by1 = Math.max(by1, by1 + sy) + m;
   const x0 = Math.floor(bx0 / s) * s, y0 = Math.floor(by0 / s) * s;
   const W = Math.ceil((bx1 - x0) / s) + 1, H = Math.ceil((by1 - y0) / s) + 1;
-  const sd = loops.length ? distanceField(loops, x0, y0, s, W, H) : new Float64Array(W * H).fill(1e6);
-  const N = W * H, F = new Float64Array(N);
+  const N = W * H, dash = e.fill === 'dashed' ? new Float64Array(N).fill(1e6) : null;
+  let sd = loops.length ? distanceField(loops, x0, y0, s, W, H, dash && { len: e.dlen, gap: e.dgap, out: dash }) : new Float64Array(N).fill(1e6);
+  // warped before anything else reads it, so the shadow follows the moved letter
+  if (warp > 0 && loops.length) sd = warpField(sd, e, x0, y0, s, W, H, vg.l ? 0 : null, vg.r ? vg.adv : null);
+  const dith = e.fill === 'dither' ? ditherField(sd, e, x0, y0, s, W, H) : null;
+  const F = new Float64Array(N);
   // the letter
   const w2 = e.line / 2;
   for (let j = 0, mm = 0; j < H; j++) {
     const Y = y0 + j * s;
     for (let i = 0; i < W; i++, mm++) {
-      const X = x0 + i * s, v = sd[mm];
+      const X = x0 + i * s;
+      const v = sd[mm];
       let f = v;
-      if (e.fill === 'outline') f = Math.max(v, -e.line - v);
+      if (e.fill === 'outline' || e.fill === 'wavy') f = Math.max(v, -e.line - v);
+      else if (e.fill === 'dashed') f = Math.max(v, -e.line - v, dash[mm]);
+      else if (e.fill === 'topo') {
+        // contour lines inside the letter, following its edge; the first one lies along the edge itself
+        const per = Math.max(e.space, e.line + 4), d = -v - w2;
+        f = Math.max(v, Math.abs(d - Math.max(0, Math.round(d / per)) * per) - w2);
+      } else if (e.fill === 'echo') {
+        // the solid letter, with rings every spacing outside it, thinning outwards
+        let g = v;
+        for (let k = 1; k <= e.ecount; k++) g = Math.min(g, Math.abs(v - k * e.space) - echoWidth(e, k) / 2);
+        f = g;
+      } else if (e.fill === 'dither') f = Math.max(v, dith[mm]);
       else if (e.fill === 'inline') f = Math.max(v, w2 - Math.abs(v + e.space));
       else if (e.fill === 'stripes') { const per = Math.max(e.space, e.line + 4), u = ((Y % per) + per) % per; f = Math.max(v, w2 - Math.abs(u - per / 2)); }
       else if (e.fill === 'double') {
@@ -404,7 +599,14 @@ function applyEffects(vg, e, ext) {
         const per = Math.max(e.space, e.line + 4), k = Math.floor(Y / per), sx2 = (k & 1) ? per / 2 : 0;
         const u = (((X + sx2) % per) + per) % per - per / 2, q = Y - (k + 0.5) * per;
         f = Math.max(v, Math.hypot(u, q) - w2);
-      } else if (e.fill === 'diagonal' || e.fill === 'tiles') {
+      } else if (e.fill === 'strip') f = Math.max(v, pixelSdf(e, X, Y, PG));
+      else if (e.fill === 'taper') {
+        // horizontal ink bands whose thickness follows the profile across the letter: the gaps between them widen where the profile is thin
+        const per = Math.max(e.space, e.line + 4), u = ((Y % per) + per) % per;
+        const gap = per / 2 - (per / 2 - w2) * taperProfile(e.tprof, clamp((X - PG.x0) / PG.w, 0, 1));
+        f = Math.max(v, gap - Math.abs(u - per / 2));
+      }
+      else if (e.fill === 'diagonal' || e.fill === 'tiles') {
         const per = Math.max(e.space, e.line + 4), m1 = per / 2;
         const u = ((((X + Y) * Math.SQRT1_2) % per) + per) % per;
         f = Math.max(v, w2 - Math.abs(u - m1));
@@ -433,6 +635,17 @@ function applyEffects(vg, e, ext) {
       // a band all round the letter, the shadow length wide, the gap away from it
       sh = new Float64Array(N);
       for (let mm = 0; mm < N; mm++) sh[mm] = src[mm] - e.length;
+    } else if (e.shadow === 'fade') {
+      // a swept shadow cut into speed lines along its direction; each line thins with its distance from the letter
+      const ux = Math.sign(Math.round(sx * 1e6)), uy = Math.sign(Math.round(sy * 1e6));
+      const n = Math.max(1, Math.round(e.length / (s * Math.hypot(ux, uy))));
+      sh = sweepMin(src, W, H, ux, uy, n);
+      const age = sweepAge(src, W, H, ux, uy, n), lenS = Math.hypot(sx, sy), ax = sx / lenS, ay = sy / lenS, per = e.sspace, rate = e.sfade / 100;
+      for (let j = 0, mm = 0; j < H; j++) for (let i = 0; i < W; i++, mm++) {
+        const b = (y0 + j * s) * ax - (x0 + i * s) * ay, u = ((b % per) + per) % per;
+        // a little over half the step at the letter, so unfaded lines touch and leave no slits
+        sh[mm] = Math.max(sh[mm], Math.abs(u - per / 2) - (per / 2 + s) * (1 - rate * age[mm]));
+      }
     } else if (e.shadow === 'extrude') {
       const ux = Math.sign(Math.round(sx * 1e6)), uy = Math.sign(Math.round(sy * 1e6));
       const step = s * Math.hypot(ux, uy);
